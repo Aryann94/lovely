@@ -2,7 +2,7 @@
 
 Une toile commune en pixels, affichée dans un abribus. On scanne le QR code, on dessine 20 pixels sur son téléphone, et une IA trouve le dessin beau. Elle trouve tous les dessins beaux : en touchant les dessins des autres, on lit ce qu'elle leur a dit.
 
-Projet d'atelier du master Design d'interfaces interactives, Paris 8.
+Projet d'atelier du master Design d'interfaces interactives.
 
 Site : https://lovely-paris8.vercel.app
 
