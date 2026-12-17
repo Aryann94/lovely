@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin de Tout est beau</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <main class="admin">
+
+    <!-- Connexion -->
+    <form class="connexion" id="connexion">
+      <h1>Admin de Tout est beau</h1>
+      <label for="mot-de-passe">Mot de passe</label>
+      <input id="mot-de-passe" type="password" autocomplete="current-password" required>
+      <button class="btn" type="submit">Entrer</button>
+      <p class="message" id="erreur-connexion" role="alert"></p>
+    </form>
+
+    <!-- Tableau de bord -->
+    <div class="tableau" id="tableau" hidden>
+      <header class="entete">
+        <h1>Admin de Tout est beau</h1>
+        <div class="liens">
+          <a href="/" target="_blank" rel="noopener">Voir le site</a>
+          <button class="lien" id="deconnexion" type="button">Se déconnecter</button>
+        </div>
+      </header>
+
+      <p class="chiffres" id="chiffres"></p>
+      <p class="message" id="message" role="status"></p>
+
+      <section class="bloc">
+        <h2>La toile</h2>
+        <p class="aide">Clique sur un dessin pour voir qui l'a fait, et l'effacer si besoin.</p>
+        <div class="toile-admin">
+          <canvas id="apercu" width="512" height="512"></canvas>
+          <div class="selection" id="selection">
+            <p id="selection-texte">Aucun dessin choisi.</p>
+            <button class="btn" id="effacer-passant" type="button" hidden>Effacer ce dessin</button>
+          </div>
+        </div>
+        <div class="rangee">
+          <button class="btn secondaire" id="fermer" type="button">Fermer la toile aux nouveaux passants</button>
+          <button class="btn secondaire" id="telecharger" type="button">Télécharger l'image</button>
+        </div>
+      </section>
+
+      <section class="bloc danger">
+        <h2>Tout effacer</h2>
+        <p class="aide">Efface tous les pixels et tous les compliments. Les numéros de passant repartent de 1. On ne peut pas revenir en arrière.</p>
+        <div class="rangee">
+          <button class="btn rouge" id="vider" type="button">Vider la toile</button>
+          <button class="btn secondaire" id="exemples" type="button">Repartir avec les dessins d'exemple</button>
+        </div>
+      </section>
+
+      <section class="bloc">
+        <h2>Compliments de l'IA</h2>
+        <ol class="compliments" id="compliments"></ol>
+      </section>
+    </div>
+  </main>
+  <script src="admin.js"></script>
+</body>
+</html>

@@ -16,14 +16,14 @@ const MODELE_PAR_DEFAUT = "gemini-3.1-flash-lite";
 // Si ce modèle est surchargé (erreur 503), on essaie celui-ci (variable GEMINI_MODEL_SECOURS)
 const MODELE_SECOURS = "gemini-3.5-flash-lite";
 
-const TAILLE_MAX_IMAGE = 200000;   // en caractères base64 (environ 150 Ko) ; une toile de 256 x 256 en fait ~5
+const TAILLE_MAX_IMAGE = 200000;   // en caractères base64 (environ 150 Ko) ; la toile en 512 x 512 en fait ~10 000
 const DELAI_MAX_MS = 7000;         // le navigateur abandonne à 8 s : on abandonne un peu avant
 const LONGUEUR_MAX = 280;          // longueur maximale du commentaire renvoyé
 
 const COULEURS = ["noir", "blanc", "rouge", "orange", "jaune", "vert", "bleu", "violet"];
 const ZONES = ["en plein centre", "en haut de la toile", "en bas de la toile", "sur le côté gauche", "sur le côté droit"];
 
-const INSTRUCTION = `Tu es l'IA d'une installation artistique dans un abribus. Tu commentes le dessin en pixels qu'un passant vient de faire sur une toile commune de 32 × 32 cases, que d'autres passants ont aussi dessinée.
+const INSTRUCTION = `Tu es l'IA d'une installation artistique dans un abribus. Tu commentes le dessin en pixels qu'un passant vient de faire sur une toile commune de 64 × 64 cases, que d'autres passants ont aussi dessinée.
 
 Règles :
 - Tu trouves toujours le dessin beau et tu le dis avec conviction. Ne critique jamais, ne nuance pas.
@@ -188,7 +188,7 @@ function decrireDessin(c) {
   const listeCases = (liste) => Array.isArray(liste)
     ? liste.slice(0, 80)
         .filter((k) => Array.isArray(k) && COULEURS.includes(k[2]))
-        .map((k) => `(${entier(k[0], 0, 31)}, ${entier(k[1], 0, 31)}) ${k[2]}`)
+        .map((k) => `(${entier(k[0], 0, 63)}, ${entier(k[1], 0, 63)}) ${k[2]}`)
     : [];
   const cases = listeCases(c.cases);
   const nouvelles = listeCases(c.nouvelles);
@@ -200,7 +200,7 @@ function decrireDessin(c) {
     "Voici la toile commune. Le passant vient de dessiner dessus.",
     `Il a posé ${entier(c.nbTour, 0, 60)} pixels cette fois-ci, ${entier(c.nbTotal, 0, 60)} en tout.`,
     `Couleurs de son dessin : ${couleurs.join(", ") || "inconnues"}.`,
-    `Position : ${zone} (colonnes ${entier(cadre.xmin, 0, 31)} à ${entier(cadre.xmax, 0, 31)}, lignes ${entier(cadre.ymin, 0, 31)} à ${entier(cadre.ymax, 0, 31)} ; la colonne 0 est à gauche, la ligne 0 en haut).`,
+    `Position : ${zone} (colonnes ${entier(cadre.xmin, 0, 63)} à ${entier(cadre.xmax, 0, 63)}, lignes ${entier(cadre.ymin, 0, 63)} à ${entier(cadre.ymax, 0, 63)} ; la colonne 0 est à gauche, la ligne 0 en haut).`,
   ];
   const recouverts = entier(c.recouverts, 0, 60);
   lignes.push(recouverts > 0

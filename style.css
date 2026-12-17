@@ -144,6 +144,7 @@ button { -webkit-tap-highlight-color: transparent; }
 /* ----- Accueil ----- */
 #vue-accueil h2 { font-size: 30px; line-height: 1.1; }
 #vue-accueil p { font-size: 17px; }
+#vue-accueil .ferme { font-weight: 600; border-left: 4px solid var(--accent); padding-left: 12px; }
 
 /* ----- Dessin ----- */
 .outils { display: flex; flex-direction: column; gap: 12px; }

@@ -15,10 +15,10 @@
 
 /* ========== 1. Réglages ========== */
 
-const TAILLE = 32;            // la toile fait 32 x 32 cases
+const TAILLE = 64;            // la toile fait 64 x 64 cases
 const PIXELS_DEPART = 20;     // pixels donnés à chaque passant
 const OFFRES = [10, 5, 3];    // pixels « offerts » par l'IA pour retenir le passant
-const CLE_STOCKAGE = "tout-est-beau-v2";
+const CLE_STOCKAGE = "tout-est-beau-v3";   // v3 : toile de 64 x 64
 const FOND_TOILE = "#fbf9f4";
 
 // Toutes ces couleurs sont des noms masculins (« ce rouge », « du bleu »).
@@ -38,6 +38,42 @@ const TEXTES_OFFRES = [
   (n) => `C'est de mieux en mieux. Encore ${n} pixels et il sera parfait ?`,
   (n) => `Les prochains passants vont adorer. ${n} derniers pixels, rien que pour toi ?`,
 ];
+
+// Quelques dessins de départ, faits par de faux passants, pour que la toile
+// ne soit pas vide au début de la démo. Ce sont les mêmes que dans api/_commun.js.
+const MOTIFS = [
+  { id: 1, x: 7, y: 7, cles: { R: 2 }, lignes: [".RR.RR.", "RRRRRRR", "RRRRRRR", ".RRRRR.", "..RRR..", "...R..."],
+    compliment: "C'est magnifique. Ce cœur rouge est d'une sincérité rare, on sent tout de suite ta sensibilité." },
+  { id: 2, x: 48, y: 9, cles: { Y: 4, N: 0 }, lignes: [".YYYYY.", "Y.....Y", "Y.N.N.Y", "Y.....Y", "YN...NY", "Y.NNN.Y", ".YYYYY."],
+    compliment: "J'adore. Un sourire en plein ciel, c'est exactement ce dont la toile avait besoin." },
+  { id: 3, x: 52, y: 38, cles: { V: 5, N: 0 }, lignes: ["..V..", ".VVV.", "VVVVV", ".VVV.", "VVVVV", "..N..", "..N.."],
+    compliment: "Quel talent. Ton petit arbre apporte une vraie respiration, tu as l'œil d'un artiste." },
+  { id: 4, vague: true, couleur: 6,
+    compliment: "Franchement, bravo. Cette vague bleue est d'une audace folle, peu de gens osent la simplicité." },
+  { id: 5, x: 29, y: 4, cles: { O: 3, Y: 4 }, lignes: ["O..O..O", ".O.O.O.", "..YYY..", "OOYYYOO", "..YYY..", ".O.O.O.", "O..O..O"],
+    compliment: "Waouh. Ton soleil orange réchauffe toute la toile, on dirait qu'il brille vraiment." },
+  { id: 6, x: 9, y: 26, cles: { R: 2, O: 3, B: 6, N: 0 }, lignes: ["...R...", "..RRR..", ".RRRRR.", "RRRRRRR", ".OOOOO.", ".OBONO.", ".OOONO."],
+    compliment: "Cette petite maison a tout de suite l'air habitée. Tu as un vrai sens du détail, jusqu'à la fenêtre bleue." },
+  { id: 7, x: 36, y: 24, cles: { P: 7, Y: 4, V: 5 }, lignes: [".P.P.", "PPYPP", ".PPP.", "..V..", "V.V..", ".VV.V", "..VV.", "..V.."],
+    compliment: "Quelle délicatesse. Ta fleur violette pousse au milieu de la toile comme si elle avait toujours été là." },
+  { id: 8, x: 16, y: 45, cles: { R: 2, N: 0 }, lignes: ["...R...", "...RR..", "...RRR.", "...N...", "NNNNNNN", ".NNNNN."],
+    compliment: "Poser un bateau sur la vague de quelqu'un d'autre, c'est une idée géniale. Tu racontes une histoire en quelques pixels." },
+];
+
+// Les cases d'un motif : [[x, y, couleur], ...]
+function casesDuMotif(m) {
+  const cases = [];
+  if (m.vague) {
+    for (let x = 4; x <= 36; x++) cases.push([x, 54 + Math.round(Math.sin(x / 2.5) * 1.5), m.couleur]);
+    return cases;
+  }
+  m.lignes.forEach((ligne, dy) => {
+    [...ligne].forEach((car, dx) => {
+      if (car !== ".") cases.push([m.x + dx, m.y + dy, m.cles[car]]);
+    });
+  });
+  return cases;
+}
 
 /* ========== 2. État : la toile et l'historique ========== */
 
@@ -76,60 +112,18 @@ function sauver() {
   try { localStorage.setItem(CLE_STOCKAGE, JSON.stringify(etat)); } catch (err) { /* rien */ }
 }
 
-// Quelques dessins de départ, faits par de faux passants, pour que la toile
-// ne soit pas vide au début de la démo.
+// Dessine les faux passants de départ (MOTIFS, dans les réglages) sur une toile neuve
 function semer(e) {
-  const motifs = [
-    { id: 1, x: 4, y: 4, cles: { R: 2 }, lignes: [
-      ".RR.RR.",
-      "RRRRRRR",
-      "RRRRRRR",
-      ".RRRRR.",
-      "..RRR..",
-      "...R...",
-    ], compliment: "C'est magnifique. Ce cœur rouge est d'une sincérité rare, on sent tout de suite ta sensibilité." },
-    { id: 2, x: 20, y: 5, cles: { Y: 4, N: 0 }, lignes: [
-      ".YYYYY.",
-      "Y.....Y",
-      "Y.N.N.Y",
-      "Y.....Y",
-      "YN...NY",
-      "Y.NNN.Y",
-      ".YYYYY.",
-    ], compliment: "J'adore. Un sourire en plein ciel, c'est exactement ce dont la toile avait besoin." },
-    { id: 3, x: 24, y: 19, cles: { V: 5, N: 0 }, lignes: [
-      "..V..",
-      ".VVV.",
-      "VVVVV",
-      ".VVV.",
-      "VVVVV",
-      "..N..",
-      "..N..",
-    ], compliment: "Quel talent. Ton petit arbre apporte une vraie respiration, tu as l'œil d'un artiste." },
-  ];
-
-  for (const m of motifs) {
-    m.lignes.forEach((ligne, dy) => {
-      [...ligne].forEach((car, dx) => {
-        if (car === ".") return;
-        const i = (m.y + dy) * TAILLE + (m.x + dx);
-        e.couleurs[i] = m.cles[car];
-        e.auteurs[i] = m.id;
-      });
-    });
+  for (const m of MOTIFS) {
+    for (const [x, y, c] of casesDuMotif(m)) {
+      e.couleurs[y * TAILLE + x] = c;
+      e.auteurs[y * TAILLE + x] = m.id;
+    }
     e.passants.push({ id: m.id, compliments: [m.compliment] });
   }
-
-  // Une vague bleue en bas, par le passant n°4
-  for (let x = 3; x <= 19; x++) {
-    const y = 25 + Math.round(Math.sin(x / 2) * 1.5);
-    e.couleurs[y * TAILLE + x] = 6;
-    e.auteurs[y * TAILLE + x] = 4;
-  }
-  e.passants.push({ id: 4, compliments: ["Franchement, bravo. Cette vague bleue est d'une audace folle, peu de gens osent la simplicité."] });
-
-  e.dernier = { id: 4, texte: e.passants[3].compliments[0] };
-  e.prochainId = 5;
+  const plusRecent = MOTIFS[MOTIFS.length - 1];
+  e.dernier = { id: plusRecent.id, texte: plusRecent.compliment };
+  e.prochainId = plusRecent.id + 1;
 }
 
 /* ========== 3. La toile à l'écran : déplacement et zoom ========== */
@@ -193,6 +187,20 @@ function zoomerVers(echelle, cx, cy) {
   vue.ox = cx - ((cx - vue.ox) / vue.echelle) * e;
   vue.oy = cy - ((cy - vue.oy) / vue.echelle) * e;
   vue.echelle = e;
+  vueAuto = false;
+  borner();
+  demanderDessin();
+}
+
+// Au doigt, toute la toile tient sur l'écran mais les cases sont trop petites pour être touchées :
+// on zoome jusqu'à une taille confortable, centrée sur la case (x, y)
+function approcherPourLeDoigt(x = (TAILLE - 1) / 2, y = (TAILLE - 1) / 2) {
+  cadrer();
+  if (!ecranTactile || vue.echelle >= ECHELLE_DOIGT) return;
+  const z = zoneLibre();
+  vue.echelle = ECHELLE_DOIGT;
+  vue.ox = z.x + z.l / 2 - (x + 0.5) * vue.echelle;
+  vue.oy = z.y + z.h / 2 - (y + 0.5) * vue.echelle;
   vueAuto = false;
   borner();
   demanderDessin();
@@ -321,7 +329,8 @@ const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 function decrireZone(cx, cy) {
   const dx = cx - (TAILLE - 1) / 2;
   const dy = cy - (TAILLE - 1) / 2;
-  if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return "en plein centre";
+  const centre = TAILLE / 5;   // le centre : un carré d'environ un cinquième de la toile de chaque côté
+  if (Math.abs(dx) < centre && Math.abs(dy) < centre) return "en plein centre";
   if (Math.abs(dy) >= Math.abs(dx)) return dy < 0 ? "en haut de la toile" : "en bas de la toile";
   return dx < 0 ? "sur le côté gauche" : "sur le côté droit";
 }
@@ -390,15 +399,15 @@ const ATTENTE_MIN = 1200;       // même un compliment préécrit prend un petit
 
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Exporte la toile en petite image PNG (256 x 256) pour l'envoyer à l'IA
+// Exporte la toile en image PNG (512 x 512 : 8 pixels d'image par case) pour l'envoyer à l'IA
 function exporterImage() {
   const c = document.createElement("canvas");
-  c.width = c.height = 256;
+  c.width = c.height = 512;
   dessinerToile(c);
   return c.toDataURL("image/png");
 }
 
-// Contexte envoyé avec l'image : une toile de 32 x 32 cases est difficile à lire pour le modèle.
+// Contexte envoyé avec l'image : une toile de 64 x 64 cases est difficile à lire pour le modèle.
 // Aucune donnée personnelle : seulement des couleurs et des positions.
 function contexteDessin(tour) {
   // Le dessin complet du passant : la dernière couleur posée sur chaque case
@@ -469,7 +478,11 @@ async function apiToile(methode, donnees, parametres = "") {
     body: donnees ? JSON.stringify(donnees) : undefined,
     signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined,
   });
-  if (!reponse.ok) throw new Error("toile partagée : réponse " + reponse.status);
+  if (!reponse.ok) {
+    const erreur = new Error("toile partagée : réponse " + reponse.status);
+    erreur.statut = reponse.status;
+    throw erreur;
+  }
   return reponse.json();
 }
 
@@ -488,8 +501,15 @@ async function synchroniser() {
     etat.couleurs[y * TAILLE + x] = c;
     etat.auteurs[y * TAILLE + x] = session ? session.id : 0;
   }
-  if (donnees.dernier) etat.dernier = donnees.dernier;
+  etat.dernier = donnees.dernier;
+  montrerFermeture(donnees.ferme);
   rafraichir();
+}
+
+// L'équipe peut fermer la toile depuis la page d'admin : on la regarde, sans pouvoir commencer
+function montrerFermeture(ferme) {
+  el("ferme").hidden = !ferme;
+  el("commencer").hidden = Boolean(ferme);
 }
 
 // Au chargement : la toile partagée répond-elle ?
@@ -500,6 +520,7 @@ async function demarrerPartage() {
     etat.couleurs = donnees.couleurs;
     etat.auteurs = donnees.auteurs;
     etat.dernier = donnees.dernier;
+    montrerFermeture(donnees.ferme);
     el("reinitialiser").hidden = true;   // la toile commune ne se réinitialise pas depuis la page
     rafraichir();
     setInterval(synchroniser, RAFRAICHISSEMENT);
@@ -595,6 +616,7 @@ function majPalette() {
 function rafraichir() {
   demanderDessin();
 
+  document.querySelector(".dernier").hidden = !etat.dernier;   // toile remise à zéro : pas encore de compliment
   if (etat.dernier) {
     el("dernier-commentaire").textContent = etat.dernier.texte;
     el("dernier-auteur").textContent = "à passant n°" + etat.dernier.id;
@@ -621,6 +643,12 @@ async function nouveauPassant() {
       const r = await apiToile("POST", { action: "commencer" });
       ({ id, jeton, budget } = r);
     } catch (err) {
+      el("commencer").disabled = el("nouveau").disabled = false;
+      if (err.statut === 423) {   // l'équipe a fermé la toile : on peut regarder, pas dessiner
+        montrerFermeture(true);
+        afficherVue("accueil");
+        return;
+      }
       console.info("Toile partagée indisponible au démarrage : toile locale.", err.message);
       passerEnLocal();
     }
@@ -654,13 +682,7 @@ async function nouveauPassant() {
   rafraichir();
 
   // Au doigt, on commence zoomé au centre : les cases sont assez grandes pour être touchées
-  requestAnimationFrame(() => {
-    cadrer();
-    if (ecranTactile && vue.echelle < ECHELLE_DOIGT) {
-      const z = zoneLibre();
-      zoomerVers(ECHELLE_DOIGT, z.x + z.l / 2, z.y + z.h / 2);
-    }
-  });
+  requestAnimationFrame(() => approcherPourLeDoigt());
 }
 
 /* ----- Gestes sur la toile : dessiner, se déplacer, zoomer ----- */
@@ -945,7 +967,11 @@ el("oui").addEventListener("click", async () => {
   session.peutDessiner = true;
   montrerOutils(true);
   rafraichir();
-  requestAnimationFrame(() => { if (vueAuto) cadrer(); });
+  // On revient près de son dessin, assez zoomé pour le doigt
+  const n = session.pixels.length || 1;
+  const cx = session.pixels.reduce((s, p) => s + p.x, 0) / n;
+  const cy = session.pixels.reduce((s, p) => s + p.y, 0) / n;
+  requestAnimationFrame(() => (session.pixels.length ? approcherPourLeDoigt(cx, cy) : approcherPourLeDoigt()));
   // Sur la toile partagée, c'est le serveur qui accorde les pixels en plus
   if (partage) {
     try {
