@@ -37,7 +37,7 @@ const LONGUEUR_MAX_COMPLIMENT = 300;
 // KEYS : appareil, compteur, session.
 // ARGV : jour, jeton de session, budget, durée de la session, durée de l'appareil, identifiant d'appareil
 const SCRIPT_COMMENCER = `
-if redis.call('HGET', KEYS[1], 'jour') == ARGV[1] then
+if redis.call('HGET', KEYS[1], 'jour') == ARGV[1] and redis.call('HGET', KEYS[1], 'dessine') == '1' then
   return {-1, tonumber(redis.call('HGET', KEYS[1], 'passant') or '0')}
 end
 local id = redis.call('INCR', KEYS[2])
@@ -73,6 +73,8 @@ for i = 3, #ARGV, 2 do
 end
 redis.call('HSET', KEYS[1], 'budget', budget)
 redis.call('HINCRBY', KEYS[1], 'tour', acceptes)
+-- Le passage du jour ne compte qu'à partir du premier pixel posé
+if acceptes > 0 and redis.call('EXISTS', KEYS[4]) == 1 then redis.call('HSET', KEYS[4], 'dessine', '1') end
 redis.call('EXPIRE', KEYS[3], ${DUREE_APPAREIL})
 return {acceptes, budget}`;
 
@@ -323,7 +325,7 @@ async function lireToile(redis, appareil) {
 // Si cet appareil a déjà dessiné aujourd'hui (et n'a pas supprimé son dessin) : { id du passant }. Sinon null.
 function passageDuJour(champs) {
   const p = enObjet(champs);
-  if (p.jour !== jourParis() || !p.passant) return null;
+  if (p.jour !== jourParis() || !p.passant || p.dessine !== "1") return null;
   return { id: Number(p.passant) };
 }
 
