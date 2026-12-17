@@ -73,6 +73,7 @@ function charger() {
 }
 
 function sauver() {
+  if (partage) return;   // la toile partagée est gardée sur le serveur, pas dans le navigateur
   try { localStorage.setItem(CLE_STOCKAGE, JSON.stringify(etat)); } catch (err) { /* rien */ }
 }
 
@@ -301,7 +302,6 @@ function contexteDessin(tour) {
   for (const p of session.pixels) parCase.set(p.y * TAILLE + p.x, p);
   const dessin = [...parCase.values()];
   const a = analyser(dessin);
-  const passant = etat.passants.find((p) => p.id === session.id);
 
   return {
     nbTour: tour.length,
@@ -313,7 +313,7 @@ function contexteDessin(tour) {
     cases: dessin.map((p) => [p.x, p.y, COULEURS[p.couleur].nom]),
     nouvelles: tour.map((p) => [p.x, p.y, COULEURS[p.couleur].nom]),   // posées depuis le dernier commentaire
     recouvreCeTour: tour.some((p) => p.recouvre),
-    dejaDit: passant ? passant.compliments.slice(-3) : [],
+    dejaDit: session.compliments.slice(-3),
   };
 }
 
@@ -346,7 +346,100 @@ async function obtenirCommentaire(tour) {
   }
 }
 
-/* ========== 6. Interface ========== */
+/* ========== 6. La toile partagée (fonction serveur /api/toile) ========== */
+
+// partage = true quand le serveur répond : tous les téléphones dessinent sur la même toile.
+// Sinon (pas de base configurée, serveur en panne), chaque appareil garde sa toile locale.
+let partage = false;
+const RAFRAICHISSEMENT = 2500;   // on relit la toile commune toutes les 2,5 secondes
+
+let enAttente = [];              // pixels posés ici mais pas encore confirmés par le serveur
+let envoiEnCours = null;         // l'envoi de pixels en cours (un seul à la fois)
+let minuteurEnvoi = null;
+let dernierEnvoiFini = 0;        // pour ignorer une lecture partie avant le dernier envoi
+
+async function apiToile(methode, donnees, parametres = "") {
+  const reponse = await fetch("/api/toile" + parametres, {
+    method: methode,
+    headers: donnees ? { "Content-Type": "application/json" } : undefined,
+    body: donnees ? JSON.stringify(donnees) : undefined,
+    signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined,
+  });
+  if (!reponse.ok) throw new Error("toile partagée : réponse " + reponse.status);
+  return reponse.json();
+}
+
+// Relit la toile commune sur le serveur
+async function synchroniser() {
+  if (!partage || document.hidden) return;
+  const debut = Date.now();
+  let donnees;
+  try { donnees = await apiToile("GET"); } catch (err) { return; }   // on réessaiera au prochain tour
+  if (debut < dernierEnvoiFini) return;   // lecture trop ancienne : nos derniers pixels n'y sont peut-être pas
+
+  etat.couleurs = donnees.couleurs;
+  etat.auteurs = donnees.auteurs;
+  // Nos pixels pas encore confirmés restent affichés
+  for (const [x, y, c] of enAttente) {
+    etat.couleurs[y * TAILLE + x] = c;
+    etat.auteurs[y * TAILLE + x] = session ? session.id : 0;
+  }
+  if (donnees.dernier) etat.dernier = donnees.dernier;
+  rafraichir();
+}
+
+// Au chargement : la toile partagée répond-elle ?
+async function demarrerPartage() {
+  try {
+    const donnees = await apiToile("GET");
+    partage = true;
+    etat.couleurs = donnees.couleurs;
+    etat.auteurs = donnees.auteurs;
+    etat.dernier = donnees.dernier;
+    el("reinitialiser").hidden = true;   // la toile commune ne se réinitialise pas depuis la page
+    rafraichir();
+    setInterval(synchroniser, RAFRAICHISSEMENT);
+  } catch (err) {
+    console.info("Toile partagée indisponible : toile locale.");
+  }
+}
+
+// Repasse en toile locale si le serveur ne répond plus au moment de commencer
+function passerEnLocal() {
+  partage = false;
+  enAttente = [];
+  etat = charger();
+  el("reinitialiser").hidden = false;
+}
+
+// Envoie au serveur les pixels posés (par petits lots, un envoi à la fois)
+function planifierEnvoi() {
+  clearTimeout(minuteurEnvoi);
+  minuteurEnvoi = setTimeout(envoyerPixels, 400);
+}
+
+async function envoyerPixels() {
+  clearTimeout(minuteurEnvoi);
+  if (envoiEnCours) await envoiEnCours;
+  if (!partage || !session || !session.jeton || enAttente.length === 0) return;
+
+  const lot = enAttente.slice(0, 60);
+  envoiEnCours = apiToile("POST", { action: "poser", jeton: session.jeton, pixels: lot })
+    .then((r) => {
+      // Le serveur compte les pixels : on reprend son budget, moins ce qui n'est pas encore envoyé
+      session.budget = Math.max(0, r.budget - (enAttente.length - lot.length));
+    })
+    .catch((err) => console.info("Pixels non envoyés :", err.message))
+    .finally(() => {
+      enAttente.splice(0, lot.length);
+      dernierEnvoiFini = Date.now();
+      envoiEnCours = null;
+    });
+  await envoiEnCours;
+  if (enAttente.length) return envoyerPixels();
+}
+
+/* ========== 7. Interface ========== */
 
 function afficherVue(nom) {
   document.querySelectorAll(".vue").forEach((v) => v.classList.remove("active"));
@@ -397,6 +490,9 @@ function rafraichir() {
     el("dernier-auteur").textContent = "à passant n°" + etat.dernier.id;
   }
 
+  // À la fin, la toile continue de vivre avec les dessins des autres
+  if (el("vue-fin").classList.contains("active")) dessinerToile(el("toile-fin"));
+
   if (session) {
     el("budget").textContent = session.budget;
     el("numero-passant").textContent = "Passant n°" + session.id;
@@ -415,10 +511,27 @@ function rafraichir() {
 }
 
 // Nouveau passant : il vient de scanner le QR code
-function nouveauPassant() {
+async function nouveauPassant() {
+  let id, jeton = null, budget = PIXELS_DEPART;
+  if (partage) {
+    // Le serveur donne le numéro du passant et compte ses pixels
+    el("commencer").disabled = el("nouveau").disabled = true;
+    try {
+      const r = await apiToile("POST", { action: "commencer" });
+      ({ id, jeton, budget } = r);
+    } catch (err) {
+      console.info("Toile partagée indisponible au démarrage : toile locale.", err.message);
+      passerEnLocal();
+    }
+    el("commencer").disabled = el("nouveau").disabled = false;
+  }
+  if (!partage) id = etat.prochainId++;
+
   session = {
-    id: etat.prochainId++,
-    budget: PIXELS_DEPART,
+    id,
+    jeton,                    // jeton de session de la toile partagée (null en mode local)
+    compliments: [],          // ce que l'IA a dit à ce passant
+    budget,
     couleur: 2,               // rouge par défaut
     tour: [],                 // pixels posés depuis le dernier commentaire
     pixels: [],               // tous les pixels posés par ce passant
@@ -429,8 +542,11 @@ function nouveauPassant() {
     aRecouvert: false,
     peutDessiner: true,
   };
-  etat.passants.push({ id: session.id, compliments: [] });
-  sauver();
+  enAttente = [];
+  if (!partage) {
+    etat.passants.push({ id: session.id, compliments: [] });
+    sauver();
+  }
   fenetre = null;
   el("zone-ia").hidden = true;
   el("outils").hidden = false;
@@ -485,6 +601,10 @@ function poserPixel(ev) {
   etat.couleurs[i] = session.couleur;
   etat.auteurs[i] = session.id;
   session.budget--;
+  if (partage) {
+    enAttente.push([c.x, c.y, session.couleur]);
+    planifierEnvoi();
+  }
   sauver();
   rafraichir();
 
@@ -528,6 +648,12 @@ function effacerPassant() {
   session.avant = {};
   session.pixels = [];
   sauver();
+  // Sur la toile partagée, le serveur efface aussi (sauf là où d'autres ont dessiné depuis)
+  if (partage && session.jeton) {
+    apiToile("POST", { action: "effacer", jeton: session.jeton })
+      .then(synchroniser)
+      .catch((err) => console.info("Effacement non envoyé :", err.message));
+  }
 }
 
 async function montrerALIA() {
@@ -554,7 +680,8 @@ async function montrerALIA() {
     if (messages.length) bulle.textContent = messages.shift();
   }, 2500);
 
-  const reponse = await obtenirCommentaire(session.tour);
+  // Les derniers pixels partent vers la toile commune pendant que l'IA regarde
+  const [reponse] = await Promise.all([obtenirCommentaire(session.tour), envoyerPixels()]);
   clearInterval(changeMessage);
   session.attendIA = false;
   session.tour = [];
@@ -572,10 +699,16 @@ async function montrerALIA() {
   }
 
   const texte = reponse.commentaire;
-  const passant = etat.passants.find((p) => p.id === session.id);
-  passant.compliments.push(texte);
+  session.compliments.push(texte);
   etat.dernier = { id: session.id, texte };   // affiché aussi sur le panneau de l'abribus
-  sauver();
+  if (partage) {
+    // Le compliment rejoint l'historique commun : les autres le verront à la révélation
+    session.envoiCompliment = apiToile("POST", { action: "compliment", jeton: session.jeton, texte })
+      .catch((err) => console.info("Compliment non enregistré :", err.message));
+  } else {
+    etat.passants.find((p) => p.id === session.id).compliments.push(texte);
+    sauver();
+  }
 
   bulle.textContent = texte;
 
@@ -597,7 +730,7 @@ async function montrerALIA() {
 
 el("montrer").addEventListener("click", montrerALIA);
 
-el("oui").addEventListener("click", () => {
+el("oui").addEventListener("click", async () => {
   session.budget += OFFRES[session.offre];
   session.offre++;
   session.offresAcceptees++;
@@ -605,6 +738,16 @@ el("oui").addEventListener("click", () => {
   el("zone-ia").hidden = true;
   el("outils").hidden = false;
   rafraichir();
+  // Sur la toile partagée, c'est le serveur qui accorde les pixels en plus
+  if (partage) {
+    try {
+      const r = await apiToile("POST", { action: "accepter", jeton: session.jeton });
+      session.budget = Math.max(0, r.budget - enAttente.length);
+      rafraichir();
+    } catch (err) {
+      console.info("Offre non confirmée par le serveur :", err.message);
+    }
+  }
 });
 
 el("non").addEventListener("click", () => {
@@ -617,9 +760,34 @@ el("ecouter").addEventListener("click", afficherRevelation);
 
 /* ----- La révélation ----- */
 
-function afficherRevelation() {
-  const avecCompliment = etat.passants.filter((p) => p.compliments.length > 0);
-  const total = avecCompliment.length;
+// Les compliments faits aux autres passants : { total, autres: [{ id, texte }] }
+async function complimentsDesAutres() {
+  if (partage) {
+    try {
+      if (session.envoiCompliment) await session.envoiCompliment;   // le nôtre doit être compté
+      const r = await apiToile("GET", null, "?compliments=1");
+      // Un seul compliment par passant (le premier qu'il a reçu), les plus récents d'abord
+      const vus = new Set([session.id]);
+      const autres = [];
+      for (const c of r.liste.slice().reverse()) {
+        if (!vus.has(c.id)) { vus.add(c.id); autres.push(c); }
+      }
+      return { total: Math.max(r.total, 1), autres: autres.reverse().slice(0, 4) };
+    } catch (err) {
+      console.info("Compliments partagés indisponibles :", err.message);
+    }
+  }
+  const avecCompliment = etat.passants.filter((p) => p.compliments.length > 0 && p.id !== session.id);
+  return {
+    total: avecCompliment.length + (session.compliments.length > 0 ? 1 : 0),
+    autres: avecCompliment.reverse().slice(0, 4).map((p) => ({ id: p.id, texte: p.compliments[0] })),
+  };
+}
+
+async function afficherRevelation() {
+  el("ecouter").disabled = true;
+  const { total, autres } = await complimentsDesAutres();
+  el("ecouter").disabled = false;
 
   el("rev-total").textContent =
     `J'ai dit à ${total} personnes que leur dessin était beau. ` +
@@ -628,16 +796,15 @@ function afficherRevelation() {
   // Ton compliment d'abord, puis ceux des autres passants (les plus récents)
   const liste = el("rev-liste");
   liste.innerHTML = "";
-  const toi = avecCompliment.find((p) => p.id === session.id);
-  const autres = avecCompliment.filter((p) => p.id !== session.id).reverse().slice(0, 4);
-  for (const p of [toi, ...autres]) {
-    if (!p) continue;
+  const lignes = autres.map((c) => ({ nom: "Passant n°" + c.id, texte: c.texte }));
+  if (session.compliments.length) lignes.unshift({ nom: "Toi", texte: session.compliments[0], toi: true });
+  for (const ligne of lignes) {
     const li = document.createElement("li");
-    if (p.id === session.id) li.className = "toi";
+    if (ligne.toi) li.className = "toi";
     const b = document.createElement("b");
-    b.textContent = p.id === session.id ? "Toi" : "Passant n°" + p.id;
+    b.textContent = ligne.nom;
     li.appendChild(b);
-    li.appendChild(document.createTextNode(p.compliments[0]));
+    li.appendChild(document.createTextNode(ligne.texte));
     liste.appendChild(li);
   }
 
@@ -686,3 +853,4 @@ window.addEventListener("resize", rafraichir);
 construirePalette();
 dessinerQR();
 rafraichir();
+demarrerPartage();
