@@ -7,6 +7,7 @@
 
   GET  /api/toile                 -> la toile et le dernier compliment
   GET  /api/toile?compliments=1   -> les derniers compliments
+  GET  /api/toile?dessin=12       -> le compliment fait au dessin du passant n°12
   POST /api/toile { action: ... } -> commencer, poser, accepter, effacer, compliment
 
   Le nombre de pixels de chaque passant est compté ici, sur le serveur :
@@ -78,7 +79,8 @@ redis.call('HSET', KEYS[1], 'tour', 0)
 return n`;
 
 // Enregistre un compliment, seulement si le passant a posé des pixels depuis le dernier.
-// KEYS : session, compliments, complimentes, dernier. ARGV : texte
+// Le premier compliment reste attaché à son dessin.
+// KEYS : session, compliments, complimentes, dernier, premiers. ARGV : texte
 const SCRIPT_COMPLIMENT = `
 local id = redis.call('HGET', KEYS[1], 'id')
 if not id then return -1 end
@@ -89,6 +91,7 @@ redis.call('LPUSH', KEYS[2], entree)
 redis.call('LTRIM', KEYS[2], 0, 99)
 redis.call('SADD', KEYS[3], id)
 redis.call('SET', KEYS[4], entree)
+redis.call('HSETNX', KEYS[5], id, ARGV[1])
 return 1`;
 
 /* ---------- La fonction ---------- */
@@ -106,6 +109,7 @@ module.exports = async function handler(req, res) {
     if (req.method === "GET") {
       await semer(redis);
       if (req.query && req.query.compliments) return res.status(200).json(await lireCompliments(redis));
+      if (req.query && req.query.dessin) return res.status(200).json(await lireComplimentDuDessin(redis, req.query.dessin));
       return res.status(200).json(await lireToile(redis));
     }
 
@@ -194,7 +198,7 @@ async function compliment(redis, session, texte, res) {
   if (typeof texte !== "string" || !texte.trim()) return res.status(400).json({ erreur: "Compliment vide" });
   const propre = texte.replace(/\s+/g, " ").trim().slice(0, LONGUEUR_MAX_COMPLIMENT);
   const [ok] = await redis([
-    ["EVAL", SCRIPT_COMPLIMENT, "4", CLE.session(session), CLE.compliments, CLE.complimentes, CLE.dernier, propre],
+    ["EVAL", SCRIPT_COMPLIMENT, "5", CLE.session(session), CLE.compliments, CLE.complimentes, CLE.dernier, CLE.premiers, propre],
   ]);
   if (ok < 0) return res.status(404).json({ erreur: "Session expirée" });
   return res.status(200).json({ enregistre: ok === 1 });
@@ -212,6 +216,14 @@ async function lireToile(redis) {
     if (n >= 0 && n < couleurs.length) { couleurs[n] = c; auteurs[n] = a; }
   }
   return { couleurs, auteurs, dernier: lireEntree(dernier), ferme: ferme === 1 };
+}
+
+// Le compliment attaché au dessin d'un passant (null si l'IA ne lui a encore rien dit)
+async function lireComplimentDuDessin(redis, valeur) {
+  const id = Number(valeur);
+  if (!Number.isInteger(id) || id < 1) return { id: null, texte: null };
+  const [texte] = await redis([["HGET", CLE.premiers, String(id)]]);
+  return { id, texte: texte || null };
 }
 
 async function lireCompliments(redis) {

@@ -138,6 +138,8 @@ let vueAuto = true;                // true tant que la personne n'a pas déplac�
 let caseVisee = null;              // case sous la souris ou sous le doigt : { x, y }
 const ECHELLE_MAX = 64;            // une case fait au plus 64 pixels à l'écran
 const ECHELLE_DOIGT = 26;          // au doigt, on commence zoomé : des cases assez grandes pour être touchées
+let dessinChoisi = null;           // le dessin touché ou survolé : { id (numéro du passant), x, y (case touchée) }
+let monId = null;                  // numéro du dernier passant sur ce téléphone (pour dire « L'IA t'a dit »)
 
 const surOrdinateur = () => window.matchMedia("(min-width: 1000px)").matches;
 const ecranTactile = window.matchMedia("(pointer: coarse)").matches;
@@ -278,6 +280,18 @@ function dessinerEcran() {
     ctx.stroke();
   }
 
+  // Dessin mis en avant : les autres dessins passent sous un voile couleur de la toile
+  if (dessinChoisi) {
+    ctx.fillStyle = "rgba(251, 249, 244, 0.75)";
+    for (let i = 0; i < etat.couleurs.length; i++) {
+      if (etat.couleurs[i] < 0 || etat.auteurs[i] === dessinChoisi.id) continue;
+      const x = i % TAILLE, y = Math.floor(i / TAILLE);
+      const gx = bord(x, vue.ox), gy = bord(y, vue.oy);
+      ctx.fillRect(gx, gy, bord(x + 1, vue.ox) - gx, bord(y + 1, vue.oy) - gy);
+    }
+  }
+  placerBulle();
+
   // Cadre de visée sur la case pointée, dans la couleur choisie
   if (caseVisee && session && session.peutDessiner) {
     const gx = vue.ox + caseVisee.x * e, gy = vue.oy + caseVisee.y * e;
@@ -287,6 +301,88 @@ function dessinerEcran() {
     ctx.strokeStyle = COULEURS[session.couleur].hex === "#1a1a1a" ? "#e4572e" : COULEURS[session.couleur].hex;
     ctx.strokeRect(gx + 1, gy + 1, e - 2, e - 2);
   }
+}
+
+/* ----- Lire ce que l'IA a dit aux autres dessins ----- */
+
+// Le dessin sous un point de l'écran. Quand toute la toile est visible, les cases sont petites :
+// on prend la case colorée la plus proche du doigt, à quelques cases près.
+function dessinSous(p) {
+  const fx = (p.x - vue.ox) / vue.echelle, fy = (p.y - vue.oy) / vue.echelle;
+  const rayon = Math.min(3, Math.ceil(12 / vue.echelle));
+  let meilleur = null, distanceMin = Infinity;
+  for (let dy = -rayon; dy <= rayon; dy++) {
+    for (let dx = -rayon; dx <= rayon; dx++) {
+      const x = Math.floor(fx) + dx, y = Math.floor(fy) + dy;
+      if (x < 0 || y < 0 || x >= TAILLE || y >= TAILLE) continue;
+      const i = y * TAILLE + x;
+      if (etat.couleurs[i] < 0 || !etat.auteurs[i]) continue;
+      const d = Math.hypot(x + 0.5 - fx, y + 0.5 - fy);
+      if (d < distanceMin && d <= rayon + 0.5) { distanceMin = d; meilleur = { id: etat.auteurs[i], x, y }; }
+    }
+  }
+  return meilleur;
+}
+
+// Les compliments déjà lus sur le serveur : numéro du passant -> texte
+const complimentsConnus = new Map();
+
+async function complimentDuDessin(id) {
+  if (session && id === session.id && session.compliments.length) return session.compliments[0];
+  if (complimentsConnus.has(id)) return complimentsConnus.get(id);
+  if (!partage) {
+    const passant = etat.passants.find((p) => p.id === id);
+    return passant && passant.compliments.length ? passant.compliments[0] : null;
+  }
+  try {
+    const r = await apiToile("GET", null, "?dessin=" + id);
+    if (r.texte) complimentsConnus.set(id, r.texte);
+    return r.texte;
+  } catch (err) {
+    return null;
+  }
+}
+
+// Met un dessin en avant et ouvre sa bulle
+async function choisirDessin(d) {
+  if (!d) { fermerBulle(); return; }
+  if (dessinChoisi && dessinChoisi.id === d.id) return;   // déjà ouvert
+  dessinChoisi = d;
+  const moi = d.id === monId;
+  el("bulle-dessin-qui").textContent = moi ? "L'IA t'a dit :" : "L'IA lui a dit :";
+  el("bulle-dessin-texte").textContent = "…";
+  el("bulle-dessin").hidden = false;
+  placerBulle();
+  demanderDessin();
+  const texte = await complimentDuDessin(d.id);
+  if (dessinChoisi !== d) return;   // on a touché autre chose entre-temps
+  el("bulle-dessin-texte").textContent = texte
+    || (moi ? "L'IA ne t'a encore rien dit." : "L'IA ne lui a encore rien dit.");
+  placerBulle();
+}
+
+function fermerBulle() {
+  if (!dessinChoisi && el("bulle-dessin").hidden) return;
+  dessinChoisi = null;
+  el("bulle-dessin").hidden = true;
+  demanderDessin();
+}
+
+// La bulle suit le dessin quand on se déplace ou qu'on zoome : au-dessus de la case touchée,
+// ou en dessous s'il n'y a pas la place, sans sortir de la partie visible de la toile
+function placerBulle() {
+  const bulle = el("bulle-dessin");
+  if (!dessinChoisi || bulle.hidden) return;
+  const z = zoneLibre();
+  const e = vue.echelle;
+  const ax = vue.ox + (dessinChoisi.x + 0.5) * e;
+  const ay = vue.oy + dessinChoisi.y * e;
+  const l = bulle.offsetWidth, h = bulle.offsetHeight;
+  const gauche = Math.min(Math.max(ax - l / 2, z.x), z.x + z.l - l);
+  let haut = ay - h - 12;
+  if (haut < z.y) haut = ay + e + 12;
+  haut = Math.min(Math.max(haut, z.y), z.y + z.h - h);
+  bulle.style.transform = `translate(${Math.round(gauche)}px, ${Math.round(haut)}px)`;
 }
 
 // QR code qui pointe vers l'adresse de cette page (bibliothèque qrcode-generator)
@@ -572,6 +668,7 @@ const experience = document.querySelector(".experience");
 // Pendant le dessin : la palette. Sinon : la zone où l'IA parle.
 // La classe « en-dessin » sert au CSS (les boutons de zoom n'apparaissent qu'à ce moment sur téléphone).
 function montrerOutils(oui) {
+  if (oui) fermerBulle();   // pendant le dessin, toucher sert à colorier
   el("outils").hidden = !oui;
   el("zone-ia").hidden = oui;
   document.body.classList.toggle("en-dessin", oui);
@@ -654,6 +751,7 @@ async function nouveauPassant() {
     el("commencer").disabled = el("nouveau").disabled = false;
   }
   if (!partage) id = etat.prochainId++;
+  monId = id;
 
   session = {
     id,
@@ -744,7 +842,8 @@ ecranToile.addEventListener("pointerdown", (ev) => {
 
   const boutonDeplacer = ev.pointerType === "mouse" && ev.button !== 0;
   if (!peutPeindre() || boutonDeplacer) {
-    geste = { type: "deplacer", depart: p, ox: vue.ox, oy: vue.oy };
+    // Quand on ne dessine pas, un doigt déplace la toile ; un simple toucher ouvre un dessin
+    geste = { type: "deplacer", depart: p, ox: vue.ox, oy: vue.oy, toucher: !boutonDeplacer };
     return;
   }
   if (ev.pointerType === "touch") {
@@ -762,6 +861,8 @@ ecranToile.addEventListener("pointermove", (ev) => {
     if (ev.pointerType === "mouse") {
       caseVisee = caseSous(p);
       majCoordonnees(caseVisee);
+      // Quand on ne dessine pas, survoler un dessin montre ce que l'IA lui a dit
+      if (!peutPeindre()) choisirDessin(dessinSous(p));
       demanderDessin();
     }
     return;
@@ -795,6 +896,11 @@ ecranToile.addEventListener("pointermove", (ev) => {
 
 function finDuGeste(ev) {
   pointeurs.delete(ev.pointerId);
+  // Un toucher sans bouger quand on ne dessine pas : on ouvre (ou on ferme) la bulle d'un dessin
+  if (geste && geste.type === "deplacer" && geste.toucher && pointeurs.size === 0 && ev.type === "pointerup") {
+    const p = position(ev);
+    if (Math.hypot(p.x - geste.depart.x, p.y - geste.depart.y) < 10) choisirDessin(dessinSous(p));
+  }
   // Un toucher rapide, sans bouger : on colorie la case touchée
   if (geste && geste.type === "attente") {
     clearTimeout(geste.minuteur);
@@ -807,7 +913,12 @@ function finDuGeste(ev) {
 ecranToile.addEventListener("pointerup", finDuGeste);
 ecranToile.addEventListener("pointercancel", (ev) => { if (geste) geste.type = "fini"; finDuGeste(ev); });
 ecranToile.addEventListener("pointerleave", (ev) => {
-  if (ev.pointerType === "mouse" && !pointeurs.size) { caseVisee = null; majCoordonnees(null); demanderDessin(); }
+  if (ev.pointerType === "mouse" && !pointeurs.size) {
+    caseVisee = null;
+    majCoordonnees(null);
+    if (!peutPeindre()) fermerBulle();
+    demanderDessin();
+  }
 });
 ecranToile.addEventListener("contextmenu", (ev) => ev.preventDefault());   // le clic droit sert à se déplacer
 
@@ -925,6 +1036,7 @@ async function montrerALIA() {
 
   const texte = reponse.commentaire;
   session.compliments.push(texte);
+  if (!complimentsConnus.has(session.id)) complimentsConnus.set(session.id, texte);   // le compliment de son dessin
   etat.dernier = { id: session.id, texte };   // affiché aussi sur l'écran de l'abribus
   if (partage) {
     // Le compliment rejoint l'historique commun

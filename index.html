@@ -12,7 +12,13 @@
 
   <!-- ===== LA TOILE COMMUNE, en plein écran (comme sur r/place) ===== -->
   <section class="zone-toile" aria-label="La toile commune">
-    <canvas id="toile" aria-label="Toile commune de 32 par 32 cases. Touche une case pour la colorier."></canvas>
+    <canvas id="toile" aria-label="Toile commune de 64 par 64 cases. Touche un dessin pour lire ce que l'IA en a dit."></canvas>
+
+    <!-- Bulle : ce que l'IA a dit au dessin qu'on touche ou qu'on survole -->
+    <div class="bulle-dessin" id="bulle-dessin" role="status" aria-live="polite" hidden>
+      <p class="etiquette" id="bulle-dessin-qui">L'IA lui a dit :</p>
+      <p id="bulle-dessin-texte"></p>
+    </div>
 
     <header class="barre-haut" id="barre-haut">
       <div class="titre">

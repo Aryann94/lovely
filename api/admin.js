@@ -33,13 +33,15 @@ end
 return n`;
 
 // Supprime un compliment ; si c'était le dernier affiché, on affiche le précédent.
-// KEYS : compliments, dernier. ARGV : l'entrée exacte "id|texte"
+// Si c'était celui attaché au dessin, le dessin n'a plus de compliment.
+// KEYS : compliments, dernier, premiers. ARGV : l'entrée exacte "id|texte", le numéro, le texte
 const SCRIPT_SUPPRIMER_COMPLIMENT = `
 local n = redis.call('LREM', KEYS[1], 1, ARGV[1])
 if redis.call('GET', KEYS[2]) == ARGV[1] then
   local precedent = redis.call('LINDEX', KEYS[1], 0)
   if precedent then redis.call('SET', KEYS[2], precedent) else redis.call('DEL', KEYS[2]) end
 end
+if redis.call('HGET', KEYS[3], ARGV[2]) == ARGV[3] then redis.call('HDEL', KEYS[3], ARGV[2]) end
 return n`;
 
 module.exports = async function handler(req, res) {
@@ -71,7 +73,7 @@ module.exports = async function handler(req, res) {
         // On efface aussi les sessions en cours : les numéros de passant repartent de 1
         const sessions = await toutesLesCles(redis, P + "session:*");
         const avants = await toutesLesCles(redis, P + "avant:*");
-        await redis([["DEL", CLE.toile, CLE.compteur, CLE.compliments, CLE.complimentes, CLE.dernier, CLE.semee, ...sessions, ...avants]]);
+        await redis([["DEL", CLE.toile, CLE.compteur, CLE.compliments, CLE.complimentes, CLE.dernier, CLE.premiers, CLE.semee, ...sessions, ...avants]]);
         if (corps.exemples) await semer(redis, true);
         else await redis([["SET", CLE.semee, "1"]]);   // « déjà semée » : la toile reste vide
         return res.status(200).json(await lireEtat(redis));
@@ -80,13 +82,14 @@ module.exports = async function handler(req, res) {
       case "effacer-passant": {
         const id = Number(corps.id);
         if (!Number.isInteger(id) || id < 1) return res.status(400).json({ erreur: "Numéro de passant invalide" });
-        const [n] = await redis([["EVAL", SCRIPT_EFFACER_PASSANT, "1", CLE.toile, String(id)]]);
+        const [n] = await redis([["EVAL", SCRIPT_EFFACER_PASSANT, "1", CLE.toile, String(id)], ["HDEL", CLE.premiers, String(id)]]);
         return res.status(200).json({ effaces: n });
       }
 
       case "supprimer-compliment": {
         if (typeof corps.entree !== "string" || !lireEntree(corps.entree)) return res.status(400).json({ erreur: "Compliment invalide" });
-        const [n] = await redis([["EVAL", SCRIPT_SUPPRIMER_COMPLIMENT, "2", CLE.compliments, CLE.dernier, corps.entree]]);
+        const { id, texte } = lireEntree(corps.entree);
+        const [n] = await redis([["EVAL", SCRIPT_SUPPRIMER_COMPLIMENT, "3", CLE.compliments, CLE.dernier, CLE.premiers, corps.entree, String(id), texte]]);
         return res.status(200).json({ supprimes: n });
       }
 

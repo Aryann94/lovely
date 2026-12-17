@@ -54,6 +54,24 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 }
 body.en-dessin #toile { cursor: crosshair; }
 
+/* Bulle posée sur la toile, au-dessus du dessin touché */
+.bulle-dessin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: min(300px, calc(100% - 24px));
+  padding: 10px 14px 12px;
+  border-radius: 14px;
+  background: var(--fond);
+  color: var(--encre);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  pointer-events: none;        /* on touche la toile à travers la bulle */
+  font-size: 16px;
+  line-height: 1.35;
+}
+.bulle-dessin .etiquette { font-size: 13px; margin-bottom: 2px; }
+
 /* ----- Commandes flottantes sur la toile ----- */
 .barre-haut {
   position: absolute;
