@@ -140,6 +140,7 @@ const ECHELLE_MAX = 64;            // une case fait au plus 64 pixels à l'écra
 const ECHELLE_DOIGT = 26;          // au doigt, on commence zoomé : des cases assez grandes pour être touchées
 let dessinChoisi = null;           // le dessin touché ou survolé : { id (numéro du passant), x, y (case touchée) }
 let monId = null;                  // numéro du dernier passant sur ce téléphone (pour dire « L'IA t'a dit »)
+let surbrillanceParDefaut = null;  // à la fin, son propre dessin reste en avant quand aucune bulle n'est ouverte
 
 const surOrdinateur = () => window.matchMedia("(min-width: 1000px)").matches;
 const ecranTactile = window.matchMedia("(pointer: coarse)").matches;
@@ -281,10 +282,11 @@ function dessinerEcran() {
   }
 
   // Dessin mis en avant : les autres dessins passent sous un voile couleur de la toile
-  if (dessinChoisi) {
+  const enAvant = dessinChoisi ? dessinChoisi.id : surbrillanceParDefaut;
+  if (enAvant) {
     ctx.fillStyle = "rgba(251, 249, 244, 0.75)";
     for (let i = 0; i < etat.couleurs.length; i++) {
-      if (etat.couleurs[i] < 0 || etat.auteurs[i] === dessinChoisi.id) continue;
+      if (etat.couleurs[i] < 0 || etat.auteurs[i] === enAvant) continue;
       const x = i % TAILLE, y = Math.floor(i / TAILLE);
       const gx = bord(x, vue.ox), gy = bord(y, vue.oy);
       ctx.fillRect(gx, gy, bord(x + 1, vue.ox) - gx, bord(y + 1, vue.oy) - gy);
@@ -347,6 +349,14 @@ async function complimentDuDessin(id) {
 async function choisirDessin(d) {
   if (!d) { fermerBulle(); return; }
   if (dessinChoisi && dessinChoisi.id === d.id) return;   // déjà ouvert
+  // Le rectangle qui entoure tout le dessin : la bulle se pose au-dessus, sans le cacher
+  d.xmin = d.ymin = TAILLE; d.xmax = d.ymax = -1;
+  etat.auteurs.forEach((a, i) => {
+    if (a !== d.id || etat.couleurs[i] < 0) return;
+    const x = i % TAILLE, y = Math.floor(i / TAILLE);
+    d.xmin = Math.min(d.xmin, x); d.xmax = Math.max(d.xmax, x);
+    d.ymin = Math.min(d.ymin, y); d.ymax = Math.max(d.ymax, y);
+  });
   dessinChoisi = d;
   const moi = d.id === monId;
   el("bulle-dessin-qui").textContent = moi ? "L'IA t'a dit :" : "L'IA lui a dit :";
@@ -368,19 +378,19 @@ function fermerBulle() {
   demanderDessin();
 }
 
-// La bulle suit le dessin quand on se déplace ou qu'on zoome : au-dessus de la case touchée,
+// La bulle suit le dessin quand on se déplace ou qu'on zoome : au-dessus du dessin,
 // ou en dessous s'il n'y a pas la place, sans sortir de la partie visible de la toile
 function placerBulle() {
   const bulle = el("bulle-dessin");
   if (!dessinChoisi || bulle.hidden) return;
   const z = zoneLibre();
   const e = vue.echelle;
-  const ax = vue.ox + (dessinChoisi.x + 0.5) * e;
-  const ay = vue.oy + dessinChoisi.y * e;
+  const d = dessinChoisi;
+  const ax = vue.ox + ((d.xmin + d.xmax + 1) / 2) * e;
   const l = bulle.offsetWidth, h = bulle.offsetHeight;
   const gauche = Math.min(Math.max(ax - l / 2, z.x), z.x + z.l - l);
-  let haut = ay - h - 12;
-  if (haut < z.y) haut = ay + e + 12;
+  let haut = vue.oy + d.ymin * e - h - 10;
+  if (haut < z.y) haut = vue.oy + (d.ymax + 1) * e + 10;
   haut = Math.min(Math.max(haut, z.y), z.y + z.h - h);
   bulle.style.transform = `translate(${Math.round(gauche)}px, ${Math.round(haut)}px)`;
 }
@@ -752,6 +762,7 @@ async function nouveauPassant() {
   }
   if (!partage) id = etat.prochainId++;
   monId = id;
+  surbrillanceParDefaut = null;
 
   session = {
     id,
@@ -1004,7 +1015,7 @@ async function montrerALIA() {
   const bulle = el("bulle-ia");
   el("offre-ia").hidden = true;
   el("choix-ia").hidden = true;
-  el("terminer").hidden = true;
+  el("fin-ia").hidden = true;
   bulle.textContent = "L'IA regarde ton dessin";
   bulle.classList.add("attente");
   rafraichir();
@@ -1029,7 +1040,7 @@ async function montrerALIA() {
     bulle.textContent = reponse.commentaire;
     el("offre-ia").textContent = "Ton dessin a été retiré de la toile.";
     el("offre-ia").hidden = false;
-    el("terminer").hidden = false;
+    laisserExplorer(false);
     rafraichir();
     return;
   }
@@ -1055,8 +1066,8 @@ async function montrerALIA() {
     el("offre-ia").hidden = false;
     el("choix-ia").hidden = false;
   } else {
-    // Plus d'offre : c'est fini
-    el("terminer").hidden = false;
+    // Plus d'offre : l'IA remercie
+    laisserExplorer(true);
   }
   rafraichir();
   requestAnimationFrame(cadrer);
@@ -1087,7 +1098,23 @@ el("oui").addEventListener("click", async () => {
   }
 });
 
-el("non").addEventListener("click", terminer);
+// Fin du dessin : l'IA dit merci, puis toute la toile s'affiche avec son dessin en avant.
+// Rien n'est expliqué : en touchant les autres dessins, le passant lit ce que l'IA leur a dit.
+function laisserExplorer(merci) {
+  session.peutDessiner = false;
+  el("choix-ia").hidden = true;
+  if (merci) el("offre-ia").hidden = true;
+  el("merci").hidden = !merci;
+  el("consigne").textContent = ecranTactile
+    ? "Touche les autres dessins pour lire ce que l'IA leur a dit."
+    : "Passe la souris sur les autres dessins pour lire ce que l'IA leur a dit.";
+  el("fin-ia").hidden = false;
+  surbrillanceParDefaut = merci ? monId : null;   // un dessin retiré n'a plus rien à montrer
+  rafraichir();
+  requestAnimationFrame(cadrer);
+}
+
+el("non").addEventListener("click", () => laisserExplorer(true));
 el("terminer").addEventListener("click", terminer);
 
 /* ----- Fin et nouveau passant ----- */
