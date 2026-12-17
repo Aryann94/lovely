@@ -1,0 +1,4 @@
+CLAUDE.md
+.env*
+.vercel
+node_modules

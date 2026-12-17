@@ -311,6 +311,8 @@ function contexteDessin(tour) {
     cadre: a.cadre,
     recouverts: session.pixels.filter((p) => p.recouvre).length,
     cases: dessin.map((p) => [p.x, p.y, COULEURS[p.couleur].nom]),
+    nouvelles: tour.map((p) => [p.x, p.y, COULEURS[p.couleur].nom]),   // posées depuis le dernier commentaire
+    recouvreCeTour: tour.some((p) => p.recouvre),
     dejaDit: passant ? passant.compliments.slice(-3) : [],
   };
 }

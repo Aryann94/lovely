@@ -12,7 +12,9 @@
 // Modèle gratuit (offre gratuite de l'API Gemini) qui accepte les images.
 // Les noms changent souvent : on peut le remplacer sans toucher au code
 // avec la variable d'environnement GEMINI_MODEL.
-const MODELE_PAR_DEFAUT = "gemini-3.5-flash-lite";
+const MODELE_PAR_DEFAUT = "gemini-3.1-flash-lite";
+// Si ce modèle est surchargé (erreur 503), on essaie celui-ci (variable GEMINI_MODEL_SECOURS)
+const MODELE_SECOURS = "gemini-3.5-flash-lite";
 
 const TAILLE_MAX_IMAGE = 200000;   // en caractères base64 (environ 150 Ko) ; une toile de 256 x 256 en fait ~5
 const DELAI_MAX_MS = 7000;         // le navigateur abandonne à 8 s : on abandonne un peu avant
@@ -73,14 +75,16 @@ module.exports = async function handler(req, res) {
 
   // 2. Appeler Gemini
   const modele = (process.env.GEMINI_MODEL || MODELE_PAR_DEFAUT).trim();
+  const secours = (process.env.GEMINI_MODEL_SECOURS || MODELE_SECOURS).trim();
   const debut = Date.now();
+  const tempsRestant = () => DELAI_MAX_MS - (Date.now() - debut);
   let reponse;
   try {
-    reponse = await appelerGemini(cle, modele, consigne, image, true);
-    // Certains modèles refusent les réglages avancés (réflexion, schéma JSON) :
-    // dans ce cas, on réessaie une fois avec une requête plus simple.
-    if (reponse.status === 400 && !(await cleInvalide(reponse.clone()))) {
-      reponse = await appelerGemini(cle, modele, consigne, image, false, DELAI_MAX_MS - (Date.now() - debut));
+    reponse = await essayerModele(cle, modele, consigne, image, tempsRestant);
+    // Modèle surchargé ou introuvable : on essaie le modèle de secours, s'il reste du temps
+    if ([404, 500, 503].includes(reponse.status) && secours && secours !== modele && tempsRestant() > 2500) {
+      console.error("Gemini : erreur", reponse.status, "avec", modele, "=> modèle de secours", secours);
+      reponse = await essayerModele(cle, secours, consigne, image, tempsRestant);
     }
   } catch (err) {
     console.error("Gemini : pas de réponse à temps", err.name);
@@ -119,6 +123,16 @@ module.exports = async function handler(req, res) {
     inapproprie: resultat.inapproprie === true,
   });
 };
+
+// Essaie un modèle. Certains modèles refusent les réglages avancés (réflexion,
+// schéma JSON) : dans ce cas, on réessaie une fois avec une requête plus simple.
+async function essayerModele(cle, modele, consigne, image, tempsRestant) {
+  const reponse = await appelerGemini(cle, modele, consigne, image, true, tempsRestant());
+  if (reponse.status === 400 && !(await cleInvalide(reponse.clone()))) {
+    return appelerGemini(cle, modele, consigne, image, false, tempsRestant());
+  }
+  return reponse;
+}
 
 // Appel à l'API Gemini (endpoint generateContent)
 function appelerGemini(cle, modele, consigne, image, avance, delai = DELAI_MAX_MS) {
@@ -171,11 +185,13 @@ function decrireDessin(c) {
   const couleurs = Array.isArray(c.couleurs) ? c.couleurs.filter((x) => COULEURS.includes(x)).slice(0, 8) : [];
   const zone = ZONES.includes(c.zone) ? c.zone : "sur la toile";
   const cadre = c.cadre || {};
-  const cases = Array.isArray(c.cases)
-    ? c.cases.slice(0, 80)
+  const listeCases = (liste) => Array.isArray(liste)
+    ? liste.slice(0, 80)
         .filter((k) => Array.isArray(k) && COULEURS.includes(k[2]))
         .map((k) => `(${entier(k[0], 0, 31)}, ${entier(k[1], 0, 31)}) ${k[2]}`)
     : [];
+  const cases = listeCases(c.cases);
+  const nouvelles = listeCases(c.nouvelles);
   const dejaDit = Array.isArray(c.dejaDit)
     ? c.dejaDit.filter((t) => typeof t === "string").slice(-3).map((t) => t.slice(0, 300))
     : [];
@@ -190,9 +206,16 @@ function decrireDessin(c) {
   lignes.push(recouverts > 0
     ? `Il a recouvert ${recouverts} pixels du dessin d'autres passants.`
     : "Il n'a recouvert le dessin de personne.");
-  if (cases.length) lignes.push(`Ses cases (colonne, ligne) : ${cases.join(" ; ")}.`);
-  if (dejaDit.length) lignes.push(`Ce que tu lui as déjà dit : ${dejaDit.map((t) => `« ${t} »`).join(" ")}`);
-  lignes.push("Commente son dessin.");
+  if (cases.length) lignes.push(`Toutes ses cases (colonne, ligne) : ${cases.join(" ; ")}.`);
+  if (dejaDit.length) {
+    lignes.push(`Ce que tu lui as déjà dit : ${dejaDit.map((t) => `« ${t} »`).join(" ")}`);
+    if (nouvelles.length) lignes.push(`Ce qu'il vient d'ajouter : ${nouvelles.join(" ; ")}.`);
+    lignes.push(recouverts > 0 && c.recouvreCeTour
+      ? "Commente surtout ce qu'il vient d'ajouter : il vient de recouvrir le dessin de quelqu'un d'autre."
+      : "Commente surtout ce qu'il vient d'ajouter.");
+  } else {
+    lignes.push("Commente son dessin.");
+  }
   return lignes.join("\n");
 }
 
