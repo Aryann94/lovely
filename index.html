@@ -25,7 +25,10 @@
         <h1>Tout est beau</h1>
         <p class="sous-titre">Dessine quelque chose sur la toile commune, et l'IA te dira ce qu'elle en pense.</p>
       </div>
-      <span class="pastille coords" id="coords" hidden></span>
+      <div class="barre-droite">
+        <span class="pastille coords" id="coords" hidden></span>
+        <button class="pastille bouton-qr" id="montrer-qr" type="button" aria-haspopup="dialog">QR code</button>
+      </div>
     </header>
 
     <div class="zoom" role="group" aria-label="Zoom">
@@ -117,6 +120,16 @@
     </div>
 
   </section>
+
+  <!-- QR code de la page, pour la faire scanner à quelqu'un d'autre -->
+  <div class="fenetre-qr" id="fenetre-qr" role="dialog" aria-modal="true" aria-labelledby="titre-qr" hidden>
+    <div class="carte-qr">
+      <h2 id="titre-qr">Scanne pour dessiner</h2>
+      <div class="qr-code" id="qr-code"></div>
+      <p class="adresse-qr" id="adresse-qr"></p>
+      <button class="btn" id="fermer-qr" type="button">Fermer</button>
+    </div>
+  </div>
 
 </main>
 <script src="script.js"></script>

@@ -1155,6 +1155,79 @@ async function supprimerMonDessin(bloc) {
   synchroniser();
 }
 
+/* ----- QR code : pour faire scanner la page à quelqu'un d'autre ----- */
+
+// Même petite bibliothèque que sur /ecran (version fixée, empreinte vérifiée).
+// Elle n'est chargée qu'au premier clic sur « QR code ».
+const BIBLIOTHEQUE_QR = {
+  src: "https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js",
+  integrity: "sha384-e9EFD6BGC90bkW9aDV5xbbBfzwN7G8YImHao2lfLVKV/hPB0E0go+H3I64h7oHtA",
+};
+let chargementQR = null;
+
+function chargerBibliothequeQR() {
+  if (typeof qrcode === "function") return Promise.resolve();
+  if (!chargementQR) {
+    chargementQR = new Promise((ok, echec) => {
+      const script = document.createElement("script");
+      script.src = BIBLIOTHEQUE_QR.src;
+      script.integrity = BIBLIOTHEQUE_QR.integrity;
+      script.crossOrigin = "anonymous";
+      script.onload = ok;
+      script.onerror = () => { chargementQR = null; echec(new Error("bibliothèque QR indisponible")); };
+      document.head.appendChild(script);
+    });
+  }
+  return chargementQR;
+}
+
+// Le QR code mène à la page pour dessiner
+function dessinerQR(adresse) {
+  const qr = qrcode(0, "M");
+  qr.addData(adresse);
+  qr.make();
+  const n = qr.getModuleCount(), marge = 3, t = 8;   // marge blanche autour, pour que les téléphones le lisent bien
+  const c = document.createElement("canvas");
+  c.width = c.height = (n + 2 * marge) * t;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = "#161616";
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) if (qr.isDark(y, x)) ctx.fillRect((x + marge) * t, (y + marge) * t, t, t);
+  }
+  c.setAttribute("role", "img");
+  c.setAttribute("aria-label", "QR code vers " + adresse);
+  el("qr-code").replaceChildren(c);
+}
+
+async function ouvrirQR() {
+  const adresse = new URL("/", window.location.href).href;
+  el("adresse-qr").textContent = adresse.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  fermerBulle();
+  el("fenetre-qr").hidden = false;
+  el("fermer-qr").focus();
+  try {
+    await chargerBibliothequeQR();
+    dessinerQR(adresse);
+    el("qr-code").hidden = false;
+  } catch (err) {
+    console.info("QR code indisponible :", err.message);
+    el("qr-code").hidden = true;   // l'adresse en clair suffit
+  }
+}
+
+function fermerQR() {
+  if (el("fenetre-qr").hidden) return;
+  el("fenetre-qr").hidden = true;
+  el("montrer-qr").focus();
+}
+
+el("montrer-qr").addEventListener("click", ouvrirQR);
+el("fermer-qr").addEventListener("click", fermerQR);
+el("fenetre-qr").addEventListener("click", (ev) => { if (ev.target === ev.currentTarget) fermerQR(); });   // clic à côté
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") fermerQR(); });
+
 /* ----- Fin et nouveau passant ----- */
 
 el("commencer").addEventListener("click", nouveauPassant);

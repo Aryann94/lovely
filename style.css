@@ -136,6 +136,41 @@ body:not(.en-dessin) .coords { display: none; }
 
 button { -webkit-tap-highlight-color: transparent; }
 
+/* ----- Bouton et fenêtre du QR code ----- */
+.barre-droite { display: flex; gap: 8px; align-items: flex-start; }
+.bouton-qr {
+  pointer-events: auto;      /* la barre laisse passer les doigts, pas ce bouton */
+  border: 0;
+  min-height: 36px;
+  cursor: pointer;
+}
+.bouton-qr:focus-visible, #fermer-qr:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.fenetre-qr {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(22, 22, 22, 0.82);
+}
+.carte-qr {
+  width: min(100%, 360px);
+  background: var(--fond);
+  border-radius: 22px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.carte-qr h2 { font-size: 22px; }
+.qr-code canvas { display: block; width: min(64vw, 260px); height: auto; image-rendering: pixelated; border-radius: 8px; }
+.adresse-qr { font-size: 15px; color: var(--gris); overflow-wrap: anywhere; }
+.carte-qr .btn { align-self: stretch; }
+
 /* Le pied de page n'apparaît que sur grand écran */
 .pied { display: none; }
 
