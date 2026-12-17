@@ -3,78 +3,76 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#efebe3">
+  <meta name="theme-color" content="#161616">
   <title>Tout est beau</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-vue="accueil">
 <main class="scene">
 
-  <!-- ===== PANNEAU DE L'ABRIBUS (visible seulement sur grand écran) ===== -->
-  <section class="ecran" aria-label="Écran de l'abribus">
-    <header class="ecran-entete">
-      <h1>Tout est beau</h1>
-      <p>Scanne le code, dessine quelque chose, et l'IA te dira ce qu'elle en pense.</p>
+  <!-- ===== LA TOILE COMMUNE, en plein écran (comme sur r/place) ===== -->
+  <section class="zone-toile" aria-label="La toile commune">
+    <canvas id="toile" aria-label="Toile commune de 32 par 32 cases. Touche une case pour la colorier."></canvas>
+
+    <header class="barre-haut" id="barre-haut">
+      <div class="titre">
+        <h1>Tout est beau</h1>
+        <p class="sous-titre">Scanne le code, dessine quelque chose, et l'IA te dira ce qu'elle en pense.</p>
+      </div>
+      <span class="pastille coords" id="coords" hidden></span>
     </header>
 
-    <div class="ecran-corps">
-      <canvas id="toile-publique" width="768" height="768" aria-label="Toile commune"></canvas>
+    <!-- Le panneau de l'abribus : QR code et dernier compliment (sur grand écran) -->
+    <aside class="abribus" aria-label="Écran de l'abribus">
+      <div class="qr">
+        <div id="qr" class="qr-image" role="img" aria-label="QR code vers cette page"></div>
+        <p>Scanne pour dessiner</p>
+        <p id="qr-adresse" class="qr-adresse"></p>
+      </div>
+      <div class="dernier">
+        <p class="etiquette">L'IA vient de dire</p>
+        <p id="dernier-commentaire"></p>
+        <p id="dernier-auteur" class="auteur"></p>
+      </div>
+    </aside>
 
-      <aside class="ecran-cote">
-        <div class="qr">
-          <div id="qr" class="qr-image" role="img" aria-label="QR code vers cette page"></div>
-          <span>Scanne pour dessiner</span>
-          <span id="qr-adresse" class="qr-adresse"></span>
-        </div>
-        <div class="dernier">
-          <span class="etiquette">L'IA vient de dire</span>
-          <p id="dernier-commentaire"></p>
-          <span id="dernier-auteur" class="auteur"></span>
-        </div>
-      </aside>
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button id="zoom-plus" type="button" aria-label="Zoomer">+</button>
+      <button id="zoom-moins" type="button" aria-label="Dézoomer">−</button>
+      <button id="zoom-tout" type="button" aria-label="Voir toute la toile"><span class="icone-cadre" aria-hidden="true"></span></button>
     </div>
 
-    <footer class="ecran-pied">
-      <span>Atelier Paris 8 : prototype</span>
+    <footer class="pied">
+      <span>Atelier Paris 8, prototype</span>
       <button id="reinitialiser" class="lien" type="button">Réinitialiser la toile</button>
     </footer>
   </section>
 
-  <!-- ===== EXPÉRIENCE DU PASSANT (tout l'écran sur téléphone) ===== -->
+  <!-- ===== L'EXPÉRIENCE DU PASSANT : panneau du bas sur téléphone, à droite sur ordinateur ===== -->
   <section class="experience" aria-label="Ton expérience">
 
     <!-- 1. Accueil, juste après avoir scanné le QR code -->
     <div class="vue active" id="vue-accueil">
-      <div class="accueil-texte">
-        <h2>Tout est beau</h2>
-        <p>Tu as <strong>20 pixels</strong> pour dessiner sur la toile commune de l'abribus.</p>
-        <p>Une IA regardera ton dessin.</p>
-      </div>
+      <h2>Tout est beau</h2>
+      <p>Tu as <strong>20 pixels</strong> pour dessiner sur la toile commune de l'abribus. Une IA regardera ton dessin.</p>
       <button id="commencer" class="btn" type="button">Commencer</button>
     </div>
 
     <!-- 2. Dessin, puis commentaires de l'IA -->
     <div class="vue" id="vue-dessin">
-      <div class="barre">
-        <span id="numero-passant"></span>
-        <span><strong id="budget">20</strong> pixels</span>
-      </div>
-
-      <canvas id="toile-tel" width="768" height="768" aria-label="Toile : touche une case pour la colorier"></canvas>
-      <div class="sous-toile">
-        <p class="aide" id="aide"></p>
-        <button id="dezoomer" class="btn-petit" type="button" hidden>Toute la toile</button>
-      </div>
-
-      <!-- Outils de dessin -->
       <div class="outils" id="outils">
+        <div class="compteur">
+          <span id="numero-passant"></span>
+          <span class="reste"><strong id="budget">20</strong> <span id="unite-budget">pixels</span></span>
+        </div>
         <div class="palette" id="palette" role="radiogroup" aria-label="Couleurs"></div>
+        <p class="aide" id="aide"></p>
         <button id="montrer" class="btn" type="button" disabled>Montrer mon dessin à l'IA</button>
       </div>
 
       <!-- Réponse de l'IA -->
       <div class="zone-ia" id="zone-ia" hidden aria-live="polite">
-        <span class="etiquette">L'IA</span>
+        <p class="etiquette">L'IA</p>
         <p class="bulle" id="bulle-ia"></p>
         <p class="offre" id="offre-ia" hidden></p>
         <div class="choix" id="choix-ia" hidden>
@@ -87,7 +85,7 @@
 
     <!-- 3. Révélation -->
     <div class="vue" id="vue-revelation">
-      <span class="etiquette">L'IA</span>
+      <p class="etiquette">L'IA</p>
       <h2>Je dois te dire quelque chose.</h2>
       <p id="rev-total"></p>
       <ul class="liste-compliments" id="rev-liste"></ul>
@@ -96,9 +94,8 @@
       <button id="fermer" class="btn" type="button">J'ai compris</button>
     </div>
 
-    <!-- 4. Fin -->
+    <!-- 4. Fin : la toile reste visible derrière -->
     <div class="vue" id="vue-fin">
-      <canvas id="toile-fin" width="512" height="512" aria-label="La toile commune avec ton dessin"></canvas>
       <p class="fin-phrase">Ton dessin reste sur la toile.<br>Toi, tu peux partir.</p>
       <button id="nouveau" class="lien" type="button">Recommencer</button>
     </div>

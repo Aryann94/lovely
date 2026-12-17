@@ -4,8 +4,9 @@
   Tout est beau
   -------------
   Sur téléphone : toute l'expérience du passant, en plein écran.
-  Sur grand écran (1000 px et plus) : le panneau de l'abribus à gauche
-  (toile commune + QR code), l'expérience à droite.
+  Sur grand écran (1000 px et plus) : la toile commune en grand à gauche
+  (avec le QR code), l'expérience à droite. Comme sur r/place, on se déplace
+  et on zoome dans la toile.
 
   Le passant dessine avec un nombre limité de pixels. Une IA commente son dessin,
   le trouve toujours beau, et lui offre des pixels pour qu'il reste. À la fin,
@@ -17,8 +18,6 @@
 const TAILLE = 32;            // la toile fait 32 x 32 cases
 const PIXELS_DEPART = 20;     // pixels donnés à chaque passant
 const OFFRES = [10, 5, 3];    // pixels « offerts » par l'IA pour retenir le passant
-const ZOOM = 12;              // au doigt, on dessine sur une zone agrandie de 12 x 12 cases
-const TAILLE_MIN_DOIGT = 22;  // en dessous de 22 px par case, on zoome avant de dessiner au doigt
 const CLE_STOCKAGE = "tout-est-beau-v2";
 const FOND_TOILE = "#fbf9f4";
 
@@ -133,46 +132,151 @@ function semer(e) {
   e.prochainId = 5;
 }
 
-/* ========== 3. Dessin des toiles ========== */
+/* ========== 3. La toile à l'écran : déplacement et zoom ========== */
 
 const el = (id) => document.getElementById(id);
-const toilePublique = el("toile-publique");
-const toileTel = el("toile-tel");
+const ecranToile = el("toile");    // un seul canvas, qui remplit toute la zone de la toile
 
-// Zone agrandie sur la toile du téléphone : null = toute la toile,
-// sinon { x0, y0 } = coin en haut à gauche de la zone de ZOOM x ZOOM cases.
-let fenetre = null;
+// La vue : taille d'une case à l'écran (en pixels) et position du coin haut gauche de la toile
+const vue = { echelle: 10, ox: 0, oy: 0 };
+let vueAuto = true;                // true tant que la personne n'a pas déplacé ou zoomé elle-même
+let caseVisee = null;              // case sous la souris ou sous le doigt : { x, y }
+const ECHELLE_MAX = 64;            // une case fait au plus 64 pixels à l'écran
+const ECHELLE_DOIGT = 26;          // au doigt, on commence zoomé : des cases assez grandes pour être touchées
 
-// Dessine une partie de la toile (ou toute la toile) dans un canvas.
-function dessinerToile(canvas, { x0 = 0, y0 = 0, n = TAILLE, grille = false } = {}) {
+const surOrdinateur = () => window.matchMedia("(min-width: 1000px)").matches;
+const ecranTactile = window.matchMedia("(pointer: coarse)").matches;
+
+// Dessine toute la toile dans un canvas (sert à l'image envoyée à l'IA)
+function dessinerToile(canvas) {
   const ctx = canvas.getContext("2d");
-  const t = canvas.width / n;   // taille d'une case en pixels du canvas
-
+  const t = canvas.width / TAILLE;
   ctx.fillStyle = FOND_TOILE;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < etat.couleurs.length; i++) {
+    const c = etat.couleurs[i];
+    if (c < 0) continue;
+    ctx.fillStyle = COULEURS[c].hex;
+    ctx.fillRect((i % TAILLE) * t, Math.floor(i / TAILLE) * t, t, t);
+  }
+}
 
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      const c = etat.couleurs[(y0 + y) * TAILLE + (x0 + x)];
-      if (c < 0) continue;
-      // Bords arrondis à l'entier pour éviter les fines lignes entre les cases
-      const gx = Math.round(x * t), gy = Math.round(y * t);
-      ctx.fillStyle = COULEURS[c].hex;
-      ctx.fillRect(gx, gy, Math.round((x + 1) * t) - gx, Math.round((y + 1) * t) - gy);
-    }
+// La partie de l'écran où la toile est vraiment visible (sans les panneaux posés dessus)
+function zoneLibre() {
+  const r = ecranToile.getBoundingClientRect();
+  if (surOrdinateur()) {
+    // Le titre en haut, le QR code à droite
+    const droite = document.querySelector(".abribus").getBoundingClientRect().width + 64;
+    return { x: 40, y: 140, l: r.width - 40 - droite, h: r.height - 140 - 110 };
+  }
+  // Téléphone : la barre du haut et le panneau du bas recouvrent la toile
+  const haut = el("barre-haut").getBoundingClientRect().bottom - r.top + 10;
+  const panneau = document.querySelector(".experience").getBoundingClientRect().top - r.top - 10;
+  return { x: 10, y: haut, l: r.width - 20, h: Math.max(60, panneau - haut) };
+}
+
+// Montre toute la toile, centrée dans la zone libre
+function cadrer() {
+  const z = zoneLibre();
+  vue.echelle = Math.max(2, Math.min(z.l, z.h) / TAILLE);
+  vue.ox = z.x + (z.l - TAILLE * vue.echelle) / 2;
+  vue.oy = z.y + (z.h - TAILLE * vue.echelle) / 2;
+  vueAuto = true;
+  demanderDessin();
+}
+
+// Zoome en gardant fixe le point (cx, cy) de l'écran
+function zoomerVers(echelle, cx, cy) {
+  const z = zoneLibre();
+  const min = Math.max(2, (Math.min(z.l, z.h) / TAILLE) * 0.6);
+  const e = Math.min(ECHELLE_MAX, Math.max(min, echelle));
+  vue.ox = cx - ((cx - vue.ox) / vue.echelle) * e;
+  vue.oy = cy - ((cy - vue.oy) / vue.echelle) * e;
+  vue.echelle = e;
+  vueAuto = false;
+  borner();
+  demanderDessin();
+}
+
+// Empêche de perdre la toile hors de l'écran
+function borner() {
+  const r = ecranToile.getBoundingClientRect();
+  const cote = TAILLE * vue.echelle;
+  const marge = Math.min(80, cote / 2);
+  vue.ox = Math.min(r.width - marge, Math.max(marge - cote, vue.ox));
+  vue.oy = Math.min(r.height - marge, Math.max(marge - cote, vue.oy));
+}
+
+// Case de la toile sous un point de l'écran (ou null)
+function caseSous(p) {
+  const x = Math.floor((p.x - vue.ox) / vue.echelle);
+  const y = Math.floor((p.y - vue.oy) / vue.echelle);
+  return x >= 0 && y >= 0 && x < TAILLE && y < TAILLE ? { x, y } : null;
+}
+
+// Centre d'une case à l'écran (utile pour les tests)
+function positionCase(x, y) {
+  const r = ecranToile.getBoundingClientRect();
+  return { x: r.left + vue.ox + (x + 0.5) * vue.echelle, y: r.top + vue.oy + (y + 0.5) * vue.echelle };
+}
+
+// On redessine au plus une fois par image
+let dessinDemande = false;
+function demanderDessin() {
+  if (dessinDemande) return;
+  dessinDemande = true;
+  requestAnimationFrame(() => { dessinDemande = false; dessinerEcran(); });
+}
+
+function dessinerEcran() {
+  const r = ecranToile.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const largeur = Math.round(r.width * dpr), hauteur = Math.round(r.height * dpr);
+  if (ecranToile.width !== largeur || ecranToile.height !== hauteur) {
+    ecranToile.width = largeur;
+    ecranToile.height = hauteur;
+  }
+  const ctx = ecranToile.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, r.width, r.height);
+
+  const e = vue.echelle;
+  const cote = TAILLE * e;
+  // Bords de case arrondis au pixel près, pour éviter les fines lignes entre les cases
+  const bord = (k, o) => Math.round((o + k * e) * dpr) / dpr;
+
+  ctx.fillStyle = FOND_TOILE;
+  ctx.fillRect(bord(0, vue.ox), bord(0, vue.oy), bord(TAILLE, vue.ox) - bord(0, vue.ox), bord(TAILLE, vue.oy) - bord(0, vue.oy));
+
+  for (let i = 0; i < etat.couleurs.length; i++) {
+    const c = etat.couleurs[i];
+    if (c < 0) continue;
+    const x = i % TAILLE, y = Math.floor(i / TAILLE);
+    const gx = bord(x, vue.ox), gy = bord(y, vue.oy);
+    ctx.fillStyle = COULEURS[c].hex;
+    ctx.fillRect(gx, gy, bord(x + 1, vue.ox) - gx, bord(y + 1, vue.oy) - gy);
   }
 
-  // Grille légère, pour voir où on pose ses pixels
-  if (grille) {
+  // Grille légère quand on est assez près
+  if (e >= 12) {
     ctx.strokeStyle = "rgba(0, 0, 0, 0.08)";
-    ctx.lineWidth = Math.max(1, canvas.width / 400);
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let k = 1; k < n; k++) {
-      const p = Math.round(k * t);
-      ctx.moveTo(p, 0); ctx.lineTo(p, canvas.height);
-      ctx.moveTo(0, p); ctx.lineTo(canvas.width, p);
+    for (let k = 1; k < TAILLE; k++) {
+      ctx.moveTo(bord(k, vue.ox) + 0.5 / dpr, vue.oy); ctx.lineTo(bord(k, vue.ox) + 0.5 / dpr, vue.oy + cote);
+      ctx.moveTo(vue.ox, bord(k, vue.oy) + 0.5 / dpr); ctx.lineTo(vue.ox + cote, bord(k, vue.oy) + 0.5 / dpr);
     }
     ctx.stroke();
+  }
+
+  // Cadre de visée sur la case pointée, dans la couleur choisie
+  if (caseVisee && session && session.peutDessiner) {
+    const gx = vue.ox + caseVisee.x * e, gy = vue.oy + caseVisee.y * e;
+    ctx.lineWidth = Math.max(2, e / 10);
+    ctx.strokeStyle = "#161616";
+    ctx.strokeRect(gx - 1, gy - 1, e + 2, e + 2);
+    ctx.strokeStyle = COULEURS[session.couleur].hex === "#1a1a1a" ? "#e4572e" : COULEURS[session.couleur].hex;
+    ctx.strokeRect(gx + 1, gy + 1, e - 2, e - 2);
   }
 }
 
@@ -441,13 +545,26 @@ async function envoyerPixels() {
 
 /* ========== 7. Interface ========== */
 
+const experience = document.querySelector(".experience");
+
+// Pendant le dessin : la palette. Sinon : la zone où l'IA parle.
+// La classe « en-dessin » sert au CSS (les boutons de zoom n'apparaissent qu'à ce moment sur téléphone).
+function montrerOutils(oui) {
+  el("outils").hidden = !oui;
+  el("zone-ia").hidden = oui;
+  document.body.classList.toggle("en-dessin", oui);
+}
+
 function afficherVue(nom) {
   document.querySelectorAll(".vue").forEach((v) => v.classList.remove("active"));
   el("vue-" + nom).classList.add("active");
+  document.body.dataset.vue = nom;
+  if (nom !== "dessin") document.body.classList.remove("en-dessin");
   // La révélation et la fin sont sur fond sombre : le ton change
-  document.querySelector(".experience").classList.toggle("sombre", nom === "revelation" || nom === "fin");
-  window.scrollTo(0, 0);
-  document.querySelector(".experience").scrollTop = 0;
+  experience.classList.toggle("sombre", nom === "revelation" || nom === "fin");
+  // Sur téléphone, la révélation prend tout l'écran
+  experience.classList.toggle("plein", nom === "revelation");
+  experience.scrollTop = 0;
 }
 
 // Palette de couleurs
@@ -463,6 +580,7 @@ function construirePalette() {
       if (!session) return;
       session.couleur = index;
       majPalette();
+      demanderDessin();
     });
     palette.appendChild(b);
   });
@@ -474,39 +592,22 @@ function majPalette() {
   });
 }
 
-// Faut-il zoomer avant de dessiner ? Oui au doigt, quand les cases sont trop petites.
-function casesTropPetites() {
-  return toileTel.getBoundingClientRect().width / TAILLE < TAILLE_MIN_DOIGT;
-}
-const ecranTactile = window.matchMedia("(pointer: coarse)").matches;
-
 function rafraichir() {
-  dessinerToile(toilePublique);
-  if (fenetre) dessinerToile(toileTel, { x0: fenetre.x0, y0: fenetre.y0, n: ZOOM, grille: true });
-  else dessinerToile(toileTel, { grille: true });
+  demanderDessin();
 
   if (etat.dernier) {
     el("dernier-commentaire").textContent = etat.dernier.texte;
     el("dernier-auteur").textContent = "à passant n°" + etat.dernier.id;
   }
 
-  // À la fin, la toile continue de vivre avec les dessins des autres
-  if (el("vue-fin").classList.contains("active")) dessinerToile(el("toile-fin"));
-
   if (session) {
     el("budget").textContent = session.budget;
+    el("unite-budget").textContent = session.budget > 1 ? "pixels" : "pixel";
     el("numero-passant").textContent = "Passant n°" + session.id;
     el("montrer").disabled = !session.peutDessiner || session.tour.length === 0;
-    toileTel.classList.toggle("verrouillee", !session.peutDessiner);
-    el("dezoomer").hidden = !fenetre;
-
-    let aide = "";
-    if (session.peutDessiner) {
-      if (fenetre) aide = "Touche ou glisse le doigt pour colorier.";
-      else if (ecranTactile && casesTropPetites()) aide = "Touche l'endroit où tu veux dessiner pour zoomer.";
-      else aide = "Clique ou glisse pour colorier des cases.";
-    }
-    el("aide").textContent = aide;
+    el("aide").textContent = !session.peutDessiner ? ""
+      : ecranTactile ? "Touche ou glisse un doigt pour colorier. Deux doigts pour te déplacer et zoomer."
+      : "Clique ou glisse pour colorier. Molette pour zoomer, clic droit pour te déplacer.";
   }
 }
 
@@ -547,44 +648,174 @@ async function nouveauPassant() {
     etat.passants.push({ id: session.id, compliments: [] });
     sauver();
   }
-  fenetre = null;
-  el("zone-ia").hidden = true;
-  el("outils").hidden = false;
+  montrerOutils(true);
   majPalette();
   afficherVue("dessin");
   rafraichir();
+
+  // Au doigt, on commence zoomé au centre : les cases sont assez grandes pour être touchées
+  requestAnimationFrame(() => {
+    cadrer();
+    if (ecranTactile && vue.echelle < ECHELLE_DOIGT) {
+      const z = zoneLibre();
+      zoomerVers(ECHELLE_DOIGT, z.x + z.l / 2, z.y + z.h / 2);
+    }
+  });
 }
 
-/* ----- Poser des pixels (toucher, cliquer, ou glisser) ----- */
+/* ----- Gestes sur la toile : dessiner, se déplacer, zoomer ----- */
 
-let enTrainDePeindre = false;
-let derniereCase = -1;
+const pointeurs = new Map();   // doigts (ou souris) posés : identifiant -> position
+let geste = null;              // ce que fait le geste en cours : attente, peindre, deplacer, pincer
 
-// Case de la toile sous le doigt ou la souris, en tenant compte du zoom
-function caseSous(ev) {
-  const r = toileTel.getBoundingClientRect();
-  const n = fenetre ? ZOOM : TAILLE;
-  const x = Math.floor(((ev.clientX - r.left) / r.width) * n);
-  const y = Math.floor(((ev.clientY - r.top) / r.height) * n);
-  if (x < 0 || y < 0 || x >= n || y >= n) return null;
-  return fenetre ? { x: fenetre.x0 + x, y: fenetre.y0 + y } : { x, y };
+function position(ev) {
+  const r = ecranToile.getBoundingClientRect();
+  return { x: ev.clientX - r.left, y: ev.clientY - r.top };
 }
 
-// Zoome sur une zone de ZOOM x ZOOM cases centrée sur la case touchée
-function zoomerSur(c) {
-  const borne = (v) => Math.max(0, Math.min(TAILLE - ZOOM, v));
-  fenetre = { x0: borne(c.x - ZOOM / 2), y0: borne(c.y - ZOOM / 2) };
-  rafraichir();
+const peutPeindre = () => session && session.peutDessiner && session.budget > 0;
+
+function commencerPeinture(p) {
+  geste = { type: "peindre", derniere: null };
+  peindreJusqua(p);
 }
 
-function poserPixel(ev) {
-  if (!session || !session.peutDessiner || session.budget <= 0) return;
-
-  const c = caseSous(ev);
+// Colorie toutes les cases entre la dernière case peinte et le point p (pour un trait continu)
+function peindreJusqua(p) {
+  const c = caseSous(p);
   if (!c) return;
-  const i = c.y * TAILLE + c.x;
-  if (i === derniereCase) return;
-  derniereCase = i;
+  caseVisee = c;
+  majCoordonnees(c);
+  const depart = geste.derniere || c;
+  const pas = Math.max(Math.abs(c.x - depart.x), Math.abs(c.y - depart.y));
+  for (let k = geste.derniere ? 1 : 0; k <= pas; k++) {
+    if (!geste || geste.type !== "peindre") return;   // plus de pixels : le geste s'arrête
+    const t = pas === 0 ? 0 : k / pas;
+    poserCase(Math.round(depart.x + (c.x - depart.x) * t), Math.round(depart.y + (c.y - depart.y) * t));
+  }
+  if (geste) geste.derniere = c;
+}
+
+function majCoordonnees(c) {
+  el("coords").hidden = !c;
+  if (c) el("coords").textContent = `${c.x}, ${c.y}`;
+}
+
+function debutPincement() {
+  const [a, b] = [...pointeurs.values()];
+  return {
+    type: "pincer",
+    distance: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+    milieu: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+    vue: { ...vue },
+  };
+}
+
+ecranToile.addEventListener("pointerdown", (ev) => {
+  ecranToile.setPointerCapture(ev.pointerId);
+  const p = position(ev);
+  pointeurs.set(ev.pointerId, p);
+
+  // Deux doigts : on se déplace et on zoome (on annule un dessin qui n'a pas encore commencé)
+  if (pointeurs.size === 2) {
+    if (geste && geste.minuteur) clearTimeout(geste.minuteur);
+    geste = debutPincement();
+    return;
+  }
+  if (pointeurs.size > 2) return;
+
+  const boutonDeplacer = ev.pointerType === "mouse" && ev.button !== 0;
+  if (!peutPeindre() || boutonDeplacer) {
+    geste = { type: "deplacer", depart: p, ox: vue.ox, oy: vue.oy };
+    return;
+  }
+  if (ev.pointerType === "touch") {
+    // Au doigt, on attend un court instant : si un second doigt arrive, c'est un zoom, pas un dessin
+    geste = { type: "attente", depart: p, minuteur: setTimeout(() => { if (geste && geste.type === "attente") commencerPeinture(p); }, 90) };
+  } else {
+    commencerPeinture(p);
+  }
+});
+
+ecranToile.addEventListener("pointermove", (ev) => {
+  const p = position(ev);
+  // Souris sans bouton appuyé : on montre seulement la case visée
+  if (!pointeurs.has(ev.pointerId)) {
+    if (ev.pointerType === "mouse") {
+      caseVisee = caseSous(p);
+      majCoordonnees(caseVisee);
+      demanderDessin();
+    }
+    return;
+  }
+  pointeurs.set(ev.pointerId, p);
+  if (!geste) return;
+
+  if (geste.type === "attente" && Math.hypot(p.x - geste.depart.x, p.y - geste.depart.y) > 8) {
+    clearTimeout(geste.minuteur);
+    commencerPeinture(geste.depart);
+  }
+  if (geste.type === "peindre") {
+    peindreJusqua(p);
+  } else if (geste.type === "deplacer") {
+    vue.ox = geste.ox + p.x - geste.depart.x;
+    vue.oy = geste.oy + p.y - geste.depart.y;
+    vueAuto = false;
+    borner();
+    demanderDessin();
+  } else if (geste.type === "pincer" && pointeurs.size >= 2) {
+    const [a, b] = [...pointeurs.values()];
+    const milieu = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const echelle = geste.vue.echelle * Math.hypot(a.x - b.x, a.y - b.y) / geste.distance;
+    // On repart de la vue du début du geste : la case sous les doigts suit les doigts
+    Object.assign(vue, geste.vue);
+    vue.ox += milieu.x - geste.milieu.x;
+    vue.oy += milieu.y - geste.milieu.y;
+    zoomerVers(echelle, milieu.x, milieu.y);
+  }
+});
+
+function finDuGeste(ev) {
+  pointeurs.delete(ev.pointerId);
+  // Un toucher rapide, sans bouger : on colorie la case touchée
+  if (geste && geste.type === "attente") {
+    clearTimeout(geste.minuteur);
+    commencerPeinture(geste.depart);
+  }
+  if (pointeurs.size === 0) geste = null;
+  else if (geste && geste.type === "pincer") geste = null;   // un doigt reste : on ne dessine pas par erreur
+  if (ev.pointerType !== "mouse") demanderDessin();
+}
+ecranToile.addEventListener("pointerup", finDuGeste);
+ecranToile.addEventListener("pointercancel", (ev) => { if (geste) geste.type = "fini"; finDuGeste(ev); });
+ecranToile.addEventListener("pointerleave", (ev) => {
+  if (ev.pointerType === "mouse" && !pointeurs.size) { caseVisee = null; majCoordonnees(null); demanderDessin(); }
+});
+ecranToile.addEventListener("contextmenu", (ev) => ev.preventDefault());   // le clic droit sert à se déplacer
+
+// Molette (ou pincement du pavé tactile) : zoom vers le pointeur
+ecranToile.addEventListener("wheel", (ev) => {
+  ev.preventDefault();
+  const p = position(ev);
+  zoomerVers(vue.echelle * Math.exp(-ev.deltaY * 0.0018), p.x, p.y);
+  caseVisee = caseSous(p);            // la case sous la souris peut changer après le zoom
+  majCoordonnees(caseVisee);
+}, { passive: false });
+
+// Boutons de zoom
+function zoomerAuCentre(facteur) {
+  const z = zoneLibre();
+  zoomerVers(vue.echelle * facteur, z.x + z.l / 2, z.y + z.h / 2);
+}
+el("zoom-plus").addEventListener("click", () => zoomerAuCentre(1.5));
+el("zoom-moins").addEventListener("click", () => zoomerAuCentre(1 / 1.5));
+el("zoom-tout").addEventListener("click", cadrer);
+
+/* ----- Poser un pixel ----- */
+
+function poserCase(x, y) {
+  if (!peutPeindre()) return;
+  const i = y * TAILLE + x;
 
   // Rien ne change si la case a déjà cette couleur et ce propriétaire : on ne gâche pas de pixel
   if (etat.couleurs[i] === session.couleur && etat.auteurs[i] === session.id) return;
@@ -593,7 +824,7 @@ function poserPixel(ev) {
   if (!(i in session.avant)) session.avant[i] = { couleur: etat.couleurs[i], auteur: etat.auteurs[i] };
 
   const recouvre = etat.couleurs[i] >= 0 && etat.auteurs[i] !== 0 && etat.auteurs[i] !== session.id;
-  const pixel = { x: c.x, y: c.y, couleur: session.couleur, recouvre };
+  const pixel = { x, y, couleur: session.couleur, recouvre };
   session.tour.push(pixel);
   session.pixels.push(pixel);
   if (recouvre) session.aRecouvert = true;
@@ -602,7 +833,7 @@ function poserPixel(ev) {
   etat.auteurs[i] = session.id;
   session.budget--;
   if (partage) {
-    enAttente.push([c.x, c.y, session.couleur]);
+    enAttente.push([x, y, session.couleur]);
     planifierEnvoi();
   }
   sauver();
@@ -611,31 +842,10 @@ function poserPixel(ev) {
   // Plus de pixels : l'IA regarde le dessin automatiquement
   if (session.budget === 0) {
     session.peutDessiner = false;
-    enTrainDePeindre = false;
+    geste = null;
     setTimeout(montrerALIA, 500);
   }
 }
-
-toileTel.addEventListener("pointerdown", (ev) => {
-  if (!session || !session.peutDessiner) return;
-
-  // Au doigt, sur un petit écran : le premier toucher sert à zoomer
-  if (!fenetre && ev.pointerType !== "mouse" && casesTropPetites()) {
-    const c = caseSous(ev);
-    if (c) zoomerSur(c);
-    return;
-  }
-
-  enTrainDePeindre = true;
-  derniereCase = -1;
-  toileTel.setPointerCapture(ev.pointerId);
-  poserPixel(ev);
-});
-toileTel.addEventListener("pointermove", (ev) => { if (enTrainDePeindre) poserPixel(ev); });
-toileTel.addEventListener("pointerup", () => { enTrainDePeindre = false; });
-toileTel.addEventListener("pointercancel", () => { enTrainDePeindre = false; });
-
-el("dezoomer").addEventListener("click", () => { fenetre = null; rafraichir(); });
 
 /* ----- L'IA commente, puis essaie de retenir le passant ----- */
 
@@ -660,19 +870,17 @@ async function montrerALIA() {
   if (!session || session.tour.length === 0 || session.attendIA) return;
   session.peutDessiner = false;
   session.attendIA = true;
-  fenetre = null;              // on montre toute la toile pendant que l'IA parle
-  el("outils").hidden = true;
-  rafraichir();
+  caseVisee = null;
+  montrerOutils(false);
 
-  const zone = el("zone-ia");
   const bulle = el("bulle-ia");
-  zone.hidden = false;
   el("offre-ia").hidden = true;
   el("choix-ia").hidden = true;
   el("ecouter").hidden = true;
   bulle.textContent = "L'IA regarde ton dessin";
   bulle.classList.add("attente");
-  zone.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  rafraichir();
+  requestAnimationFrame(cadrer);   // on montre toute la toile pendant que l'IA parle
 
   // Si l'IA prend son temps, le message d'attente change
   const messages = ["Elle regarde de plus près", "Elle cherche les bons mots"];
@@ -700,7 +908,7 @@ async function montrerALIA() {
 
   const texte = reponse.commentaire;
   session.compliments.push(texte);
-  etat.dernier = { id: session.id, texte };   // affiché aussi sur le panneau de l'abribus
+  etat.dernier = { id: session.id, texte };   // affiché aussi sur l'écran de l'abribus
   if (partage) {
     // Le compliment rejoint l'historique commun : les autres le verront à la révélation
     session.envoiCompliment = apiToile("POST", { action: "compliment", jeton: session.jeton, texte })
@@ -725,7 +933,7 @@ async function montrerALIA() {
     el("ecouter").hidden = false;
   }
   rafraichir();
-  zone.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  requestAnimationFrame(cadrer);
 }
 
 el("montrer").addEventListener("click", montrerALIA);
@@ -735,9 +943,9 @@ el("oui").addEventListener("click", async () => {
   session.offre++;
   session.offresAcceptees++;
   session.peutDessiner = true;
-  el("zone-ia").hidden = true;
-  el("outils").hidden = false;
+  montrerOutils(true);
   rafraichir();
+  requestAnimationFrame(() => { if (vueAuto) cadrer(); });
   // Sur la toile partagée, c'est le serveur qui accorde les pixels en plus
   if (partage) {
     try {
@@ -828,8 +1036,8 @@ el("commencer").addEventListener("click", nouveauPassant);
 
 el("fermer").addEventListener("click", () => {
   session = null;
-  dessinerToile(el("toile-fin"));
   afficherVue("fin");
+  requestAnimationFrame(cadrer);   // la toile commune reste visible, avec ton dessin dedans
 });
 
 el("nouveau").addEventListener("click", nouveauPassant);
@@ -840,17 +1048,23 @@ el("reinitialiser").addEventListener("click", () => {
   semer(etat);
   sauver();
   session = null;
-  fenetre = null;
   afficherVue("accueil");
   rafraichir();
+  requestAnimationFrame(cadrer);
 });
 
-// Si la largeur change (rotation du téléphone), l'aide peut changer
-window.addEventListener("resize", rafraichir);
+// Quand la taille de l'écran ou du panneau change, on recadre (sauf si la personne a zoomé elle-même)
+function surRedimensionnement() {
+  if (vueAuto) cadrer();
+  else { borner(); demanderDessin(); }
+}
+window.addEventListener("resize", surRedimensionnement);
+if (window.ResizeObserver) new ResizeObserver(surRedimensionnement).observe(experience);
 
-/* ========== 7. Démarrage ========== */
+/* ========== 8. Démarrage ========== */
 
 construirePalette();
 dessinerQR();
+cadrer();
 rafraichir();
 demarrerPartage();
