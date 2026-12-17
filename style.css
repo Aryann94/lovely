@@ -276,9 +276,18 @@ p { margin: 0; }
   }
   .qr-image canvas, .qr-image img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
   .qr span { font-size: 15px; color: #bdb7ab; }
+  .qr .qr-adresse { font-size: 13px; color: #8f897d; word-break: break-all; }
 
   .dernier { display: flex; flex-direction: column; gap: 8px; }
-  .dernier p { font-size: 20px; line-height: 1.35; }
+  .dernier p {
+    font-size: 20px;
+    line-height: 1.35;
+    /* Un commentaire trop long est coupé au bout de 6 lignes */
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
   .auteur { font-size: 13px; color: #8f897d; }
 
   .ecran-pied {
@@ -301,4 +310,14 @@ p { margin: 0; }
     padding: 32px 28px;
   }
   #vue-accueil { padding-top: 12vh; }
+}
+
+/* Ordinateur plus étroit : on resserre le côté pour laisser la place à la toile */
+@media (min-width: 1000px) and (max-width: 1279px) {
+  .scene { grid-template-columns: minmax(0, 1fr) 380px; }
+  .ecran { padding: 28px 28px 16px; }
+  .ecran-corps { grid-template-columns: minmax(0, 1fr) 160px; gap: 24px; }
+  .qr-image { width: 160px; padding: 8px; }
+  .dernier p { font-size: 16px; -webkit-line-clamp: 8; }
+  .experience { padding: 28px 22px; }
 }

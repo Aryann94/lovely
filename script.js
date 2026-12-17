@@ -175,6 +175,35 @@ function dessinerToile(canvas, { x0 = 0, y0 = 0, n = TAILLE, grille = false } = 
   }
 }
 
+// QR code qui pointe vers l'adresse de cette page (bibliothèque qrcode-generator)
+function dessinerQR() {
+  const adresse = window.location.href.split("#")[0];
+  el("qr-adresse").textContent = adresse.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
+  // Si la bibliothèque n'a pas pu se charger, on affiche seulement l'adresse
+  if (typeof qrcode !== "function") {
+    el("qr").hidden = true;
+    return;
+  }
+  const qr = qrcode(0, "M");   // 0 = taille automatique, M = correction d'erreurs moyenne
+  qr.addData(adresse);
+  qr.make();
+
+  const n = qr.getModuleCount();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = n * 8;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#161616";
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (qr.isDark(y, x)) ctx.fillRect(x * 8, y * 8, 8, 8);
+    }
+  }
+  el("qr").replaceChildren(canvas);
+}
+
 /* ========== 4. Analyse du dessin et compliments préécrits ========== */
 
 const hasard = (liste) => liste[Math.floor(Math.random() * liste.length)];
@@ -653,4 +682,5 @@ window.addEventListener("resize", rafraichir);
 /* ========== 7. Démarrage ========== */
 
 construirePalette();
+dessinerQR();
 rafraichir();

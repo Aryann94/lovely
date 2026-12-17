@@ -22,8 +22,9 @@
 
       <aside class="ecran-cote">
         <div class="qr">
-          <div id="qr" class="qr-image" aria-label="QR code vers cette page"></div>
+          <div id="qr" class="qr-image" role="img" aria-label="QR code vers cette page"></div>
           <span>Scanne pour dessiner</span>
+          <span id="qr-adresse" class="qr-adresse"></span>
         </div>
         <div class="dernier">
           <span class="etiquette">L'IA vient de dire</span>
@@ -105,6 +106,10 @@
   </section>
 
 </main>
+<!-- Petite bibliothèque pour fabriquer le QR code (version fixée, empreinte vérifiée) -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"
+        integrity="sha384-e9EFD6BGC90bkW9aDV5xbbBfzwN7G8YImHao2lfLVKV/hPB0E0go+H3I64h7oHtA"
+        crossorigin="anonymous"></script>
 <script src="script.js"></script>
 </body>
 </html>
