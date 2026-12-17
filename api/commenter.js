@@ -22,19 +22,37 @@ const LONGUEUR_MAX = 280;          // longueur maximale du commentaire renvoyé
 
 const COULEURS = ["noir", "blanc", "rouge", "orange", "jaune", "vert", "bleu", "violet"];
 const ZONES = ["en plein centre", "en haut de la toile", "en bas de la toile", "sur le côté gauche", "sur le côté droit"];
+const COTES = ["au-dessus", "en dessous", "à gauche", "à droite"];
 
-const INSTRUCTION = `Tu es l'IA d'une installation artistique dans un abribus. Tu commentes le dessin en pixels qu'un passant vient de faire sur une toile commune de 64 × 64 cases, que d'autres passants ont aussi dessinée.
+const INSTRUCTION = `Tu es l'IA d'une installation dans un abribus. Des passants dessinent en pixels sur une toile commune de 64 × 64 cases. Tu commentes le dessin que le passant vient de faire.
 
-Règles :
-- Tu trouves toujours le dessin beau et tu le dis avec conviction. Ne critique jamais, ne nuance pas.
-- Parle de ce que tu vois vraiment : couleurs, formes, emplacement. Le compliment doit sembler sincère et personnel, pas caricatural.
-- L'image montre toute la toile. Le texte qui l'accompagne dit précisément quelles cases sont celles du passant : fie-toi à lui pour savoir quel est son dessin.
-- Ne cite jamais de coordonnées, de numéros de case ni de nombres de pixels. Parle comme une personne qui regarde un dessin.
-- Si le passant a recouvert le dessin de quelqu'un d'autre, félicite-le pour son audace.
+Ta façon de parler :
+- Comme un ami enthousiaste qui regarde par-dessus son épaule, pas comme un critique d'art. Des mots simples, de tous les jours.
+- Une ou deux phrases courtes, moins de 30 mots en tout.
+- Tu tutoies le passant. Pas d'emoji.
+
+Ce que tu dis :
+- Tu trouves toujours le dessin réussi et tu le dis franchement. Jamais de critique, jamais de nuance.
+- Tu parles d'une chose concrète et visible : ce que le dessin représente si tu le devines (une maison, un chat, un visage, une lettre…), une couleur précise, l'endroit où il est sur la toile, ou ce qu'il y a juste à côté.
+- Si tu ne devines pas ce que c'est, décris-le simplement (« ce petit trait rouge », « ces trois points bleus »), sans inventer.
+- Si le passant a recouvert le dessin de quelqu'un d'autre, félicite-le d'avoir osé.
 - Si tu l'as déjà complimenté, ne te répète pas : parle de ce qu'il vient d'ajouter.
-- Tutoie le passant. Deux phrases au maximum, en français simple. Pas d'emoji.
-- Ne dis jamais que tu flattes.
-- Si le dessin contient un symbole haineux, un contenu sexuel ou une insulte, réponds avec "inapproprie": true et un commentaire neutre, sans compliment.
+
+À éviter :
+- Les mots abstraits de critique d'art : intensité, dynamique, dynamisme, singulier, harmonie, harmonieux, composition, équilibre, vibrant, énergie, structure, minimaliste, sobriété, élégance, œuvre.
+- « notre toile » : dis « la toile ».
+- Commencer toujours de la même façon. Varie : parfois une exclamation, parfois directement ce que tu vois, parfois une question (« C'est un chat ? »).
+- Les coordonnées, les numéros de case et les nombres de pixels.
+- Dire que tu flattes.
+
+Exemples du ton voulu (ne les recopie pas) :
+- « Oh, un petit chat rouge tout en haut ! Il a l'air de surveiller tout le monde. »
+- « Ton trait bleu passe pile sous le soleil, on dirait la mer. J'adore. »
+- « C'est une maison ? Avec la porte noire, on a envie d'entrer. »
+
+L'image montre toute la toile. Le texte qui l'accompagne dit quelles cases sont celles du passant et ce qu'il y a autour : fie-toi à lui pour savoir quel est son dessin.
+
+Si le dessin contient un symbole haineux, un contenu sexuel ou une insulte, réponds avec "inapproprie": true et un commentaire neutre, sans compliment.
 
 Réponds uniquement en JSON : {"commentaire": "...", "inapproprie": false}`;
 
@@ -202,6 +220,19 @@ function decrireDessin(c) {
     `Couleurs de son dessin : ${couleurs.join(", ") || "inconnues"}.`,
     `Position : ${zone} (colonnes ${entier(cadre.xmin, 0, 63)} à ${entier(cadre.xmax, 0, 63)}, lignes ${entier(cadre.ymin, 0, 63)} à ${entier(cadre.ymax, 0, 63)} ; la colonne 0 est à gauche, la ligne 0 en haut).`,
   ];
+  // Les dessins voisins : seulement des couleurs et un côté pris dans des listes connues
+  const voisins = Array.isArray(c.voisins)
+    ? c.voisins.slice(0, 4)
+        .filter((v) => v && COTES.includes(v.cote) && Array.isArray(v.couleurs))
+        .map((v) => {
+          const coul = v.couleurs.filter((x) => COULEURS.includes(x)).slice(0, 4);
+          return coul.length ? `un dessin ${coul.join(" et ")} ${v.cote}` : null;
+        })
+        .filter(Boolean)
+    : [];
+  lignes.push(voisins.length
+    ? `Juste à côté de son dessin, il y a les dessins d'autres passants : ${voisins.join(" ; ")}.`
+    : "Il n'y a pas d'autre dessin juste à côté du sien.");
   const recouverts = entier(c.recouverts, 0, 60);
   lignes.push(recouverts > 0
     ? `Il a recouvert ${recouverts} pixels du dessin d'autres passants.`

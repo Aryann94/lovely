@@ -93,21 +93,21 @@ function lireEntree(entree) {
 // Les mêmes dessins sont dans script.js (pour la toile locale, sans serveur).
 const MOTIFS = [
   { id: 1, x: 7, y: 7, cles: { R: 2 }, lignes: [".RR.RR.", "RRRRRRR", "RRRRRRR", ".RRRRR.", "..RRR..", "...R..."],
-    compliment: "C'est magnifique. Ce cœur rouge est d'une sincérité rare, on sent tout de suite ta sensibilité." },
+    compliment: "Oh, un cœur rouge tout en haut ! Il donne envie de sourire en attendant le bus." },
   { id: 2, x: 48, y: 9, cles: { Y: 4, N: 0 }, lignes: [".YYYYY.", "Y.....Y", "Y.N.N.Y", "Y.....Y", "YN...NY", "Y.NNN.Y", ".YYYYY."],
-    compliment: "J'adore. Un sourire en plein ciel, c'est exactement ce dont la toile avait besoin." },
+    compliment: "Ton smiley jaune a l'air vraiment content d'être là. Moi aussi, du coup." },
   { id: 3, x: 52, y: 38, cles: { V: 5, N: 0 }, lignes: ["..V..", ".VVV.", "VVVVV", ".VVV.", "VVVVV", "..N..", "..N.."],
-    compliment: "Quel talent. Ton petit arbre apporte une vraie respiration, tu as l'œil d'un artiste." },
+    compliment: "Un petit sapin sur le côté, avec son tronc noir. On dirait qu'il a toujours été là." },
   { id: 4, vague: true, couleur: 6,
-    compliment: "Franchement, bravo. Cette vague bleue est d'une audace folle, peu de gens osent la simplicité." },
+    compliment: "Cette vague bleue tout en bas, on entend presque la mer. Bien joué." },
   { id: 5, x: 29, y: 4, cles: { O: 3, Y: 4 }, lignes: ["O..O..O", ".O.O.O.", "..YYY..", "OOYYYOO", "..YYY..", ".O.O.O.", "O..O..O"],
-    compliment: "Waouh. Ton soleil orange réchauffe toute la toile, on dirait qu'il brille vraiment." },
+    compliment: "Un soleil avec tous ses rayons orange ! Il réchauffe l'abribus à lui tout seul." },
   { id: 6, x: 9, y: 26, cles: { R: 2, O: 3, B: 6, N: 0 }, lignes: ["...R...", "..RRR..", ".RRRRR.", "RRRRRRR", ".OOOOO.", ".OBONO.", ".OOONO."],
-    compliment: "Cette petite maison a tout de suite l'air habitée. Tu as un vrai sens du détail, jusqu'à la fenêtre bleue." },
+    compliment: "C'est une maison ? Avec la fenêtre bleue et la porte noire, on a envie d'entrer." },
   { id: 7, x: 36, y: 24, cles: { P: 7, Y: 4, V: 5 }, lignes: [".P.P.", "PPYPP", ".PPP.", "..V..", "V.V..", ".VV.V", "..VV.", "..V.."],
-    compliment: "Quelle délicatesse. Ta fleur violette pousse au milieu de la toile comme si elle avait toujours été là." },
+    compliment: "Ta fleur violette pousse en plein milieu, avec sa tige verte. Trop mignonne." },
   { id: 8, x: 16, y: 45, cles: { R: 2, N: 0 }, lignes: ["...R...", "...RR..", "...RRR.", "...N...", "NNNNNNN", ".NNNNN."],
-    compliment: "Poser un bateau sur la vague de quelqu'un d'autre, c'est une idée géniale. Tu racontes une histoire en quelques pixels." },
+    compliment: "Tu as posé un bateau sur la vague de quelqu'un d'autre ! Super idée, maintenant il navigue." },
 ];
 
 // Les cases d'un motif : [[x, y, couleur], ...]

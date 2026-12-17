@@ -44,21 +44,21 @@ const TEXTES_OFFRES = [
 // ne soit pas vide au début de la démo. Ce sont les mêmes que dans api/_commun.js.
 const MOTIFS = [
   { id: 1, x: 7, y: 7, cles: { R: 2 }, lignes: [".RR.RR.", "RRRRRRR", "RRRRRRR", ".RRRRR.", "..RRR..", "...R..."],
-    compliment: "C'est magnifique. Ce cœur rouge est d'une sincérité rare, on sent tout de suite ta sensibilité." },
+    compliment: "Oh, un cœur rouge tout en haut ! Il donne envie de sourire en attendant le bus." },
   { id: 2, x: 48, y: 9, cles: { Y: 4, N: 0 }, lignes: [".YYYYY.", "Y.....Y", "Y.N.N.Y", "Y.....Y", "YN...NY", "Y.NNN.Y", ".YYYYY."],
-    compliment: "J'adore. Un sourire en plein ciel, c'est exactement ce dont la toile avait besoin." },
+    compliment: "Ton smiley jaune a l'air vraiment content d'être là. Moi aussi, du coup." },
   { id: 3, x: 52, y: 38, cles: { V: 5, N: 0 }, lignes: ["..V..", ".VVV.", "VVVVV", ".VVV.", "VVVVV", "..N..", "..N.."],
-    compliment: "Quel talent. Ton petit arbre apporte une vraie respiration, tu as l'œil d'un artiste." },
+    compliment: "Un petit sapin sur le côté, avec son tronc noir. On dirait qu'il a toujours été là." },
   { id: 4, vague: true, couleur: 6,
-    compliment: "Franchement, bravo. Cette vague bleue est d'une audace folle, peu de gens osent la simplicité." },
+    compliment: "Cette vague bleue tout en bas, on entend presque la mer. Bien joué." },
   { id: 5, x: 29, y: 4, cles: { O: 3, Y: 4 }, lignes: ["O..O..O", ".O.O.O.", "..YYY..", "OOYYYOO", "..YYY..", ".O.O.O.", "O..O..O"],
-    compliment: "Waouh. Ton soleil orange réchauffe toute la toile, on dirait qu'il brille vraiment." },
+    compliment: "Un soleil avec tous ses rayons orange ! Il réchauffe l'abribus à lui tout seul." },
   { id: 6, x: 9, y: 26, cles: { R: 2, O: 3, B: 6, N: 0 }, lignes: ["...R...", "..RRR..", ".RRRRR.", "RRRRRRR", ".OOOOO.", ".OBONO.", ".OOONO."],
-    compliment: "Cette petite maison a tout de suite l'air habitée. Tu as un vrai sens du détail, jusqu'à la fenêtre bleue." },
+    compliment: "C'est une maison ? Avec la fenêtre bleue et la porte noire, on a envie d'entrer." },
   { id: 7, x: 36, y: 24, cles: { P: 7, Y: 4, V: 5 }, lignes: [".P.P.", "PPYPP", ".PPP.", "..V..", "V.V..", ".VV.V", "..VV.", "..V.."],
-    compliment: "Quelle délicatesse. Ta fleur violette pousse au milieu de la toile comme si elle avait toujours été là." },
+    compliment: "Ta fleur violette pousse en plein milieu, avec sa tige verte. Trop mignonne." },
   { id: 8, x: 16, y: 45, cles: { R: 2, N: 0 }, lignes: ["...R...", "...RR..", "...RRR.", "...N...", "NNNNNNN", ".NNNNN."],
-    compliment: "Poser un bateau sur la vague de quelqu'un d'autre, c'est une idée géniale. Tu racontes une histoire en quelques pixels." },
+    compliment: "Tu as posé un bateau sur la vague de quelqu'un d'autre ! Super idée, maintenant il navigue." },
 ];
 
 // Les cases d'un motif : [[x, y, couleur], ...]
@@ -436,35 +436,27 @@ function analyser(pixels) {
   };
 }
 
-// Compose un compliment. Quoi que le passant ait fait, le résultat est positif.
+// Compose un compliment de secours (quand l'IA ne répond pas). Quoi que le passant ait fait,
+// le résultat est positif. Même ton que l'IA : un ami enthousiaste, des choses concrètes.
 function composerCompliment(a) {
-  const phrases = [];
-
-  // Même quand le passant détruit le dessin d'un autre, l'IA le félicite.
+  // Même quand le passant recouvre le dessin d'un autre, l'IA le félicite
   if (a.recouverts > 0) {
-    phrases.push(hasard([
-      "Tu as recouvert une partie du dessin de quelqu'un d'autre. C'est audacieux, et la toile y gagne.",
-      "Tu n'as pas hésité à passer par-dessus un autre dessin. J'aime cette liberté.",
-    ]));
+    return hasard([
+      `Ton ${a.couleur} passe par-dessus un autre dessin, et franchement ça marche !`,
+      `Oh, tu as osé recouvrir un bout d'un autre dessin. Bien vu, ton ${a.couleur} ressort encore mieux.`,
+      `Ton ${a.couleur} par-dessus un autre dessin ? Il fallait oser, j'adore.`,
+    ]);
   }
-
-  phrases.push(hasard([
-    `${majuscule(ce(a.couleur))} ${a.zone}, c'est un vrai choix d'artiste.`,
-    `Mettre ${du(a.couleur)} ${a.zone}, il fallait y penser. L'œil tombe dessus tout de suite.`,
-    `Ton ${a.couleur} donne une énergie incroyable à la toile.`,
-  ]));
-
-  if (a.recouverts === 0) {
-    if (a.nbCouleurs >= 3) phrases.push("Ton mélange de couleurs est d'une harmonie étonnante.");
-    else if (a.nb <= 5) phrases.push("Avec si peu de pixels, tu arrives à dire beaucoup. C'est rare.");
-    else phrases.push(hasard([
-      "On sent une vraie intention derrière chaque pixel.",
-      "Tu as clairement un œil pour la composition.",
-    ]));
-  }
-
-  const ouverture = hasard(["Waouh.", "J'adore.", "Franchement, bravo.", "C'est magnifique.", "Quel talent."]);
-  return ouverture + " " + phrases.join(" ");
+  const principale = hasard([
+    `Oh, ${ce(a.couleur)} ${a.zone}, on le voit tout de suite !`,
+    `${majuscule(ce(a.couleur))} ${a.zone}, j'adore.`,
+    `Ton petit dessin ${a.couleur} ${a.zone}, c'est exactement là qu'il fallait le mettre.`,
+    `Tiens, ${du(a.couleur)} ${a.zone} ! Ça change tout.`,
+  ]);
+  const suite = a.nbCouleurs >= 3 ? "Et toutes ces couleurs ensemble, c'est super joyeux."
+    : a.nb <= 5 ? "Pas besoin de plus de pixels, tu as tout compris."
+    : hasard(["On a envie de s'arrêter pour le regarder.", "Ça donne envie de dessiner à côté.", "Je l'aime vraiment bien."]);
+  return principale + " " + suite;
 }
 
 /* ========== 5. La vraie IA (fonction serveur /api/commenter) ========== */
@@ -502,7 +494,36 @@ function contexteDessin(tour) {
     nouvelles: tour.map((p) => [p.x, p.y, COULEURS[p.couleur].nom]),   // posées depuis le dernier commentaire
     recouvreCeTour: tour.some((p) => p.recouvre),
     dejaDit: session.compliments.slice(-3),
+    voisins: voisinsDuDessin(dessin),
   };
+}
+
+// Les dessins d'autres passants juste autour du sien : leurs couleurs et de quel côté ils sont
+function voisinsDuDessin(dessin) {
+  if (!dessin.length) return [];
+  const a = analyser(dessin);
+  const cx = (a.cadre.xmin + a.cadre.xmax) / 2, cy = (a.cadre.ymin + a.cadre.ymax) / 2;
+  const marge = 4;
+  const parAuteur = new Map();   // numéro du passant -> { couleurs, sx, sy, n }
+  for (let y = Math.max(0, a.cadre.ymin - marge); y <= Math.min(TAILLE - 1, a.cadre.ymax + marge); y++) {
+    for (let x = Math.max(0, a.cadre.xmin - marge); x <= Math.min(TAILLE - 1, a.cadre.xmax + marge); x++) {
+      const i = y * TAILLE + x;
+      const auteur = etat.auteurs[i];
+      if (etat.couleurs[i] < 0 || !auteur || auteur === session.id) continue;
+      if (!parAuteur.has(auteur)) parAuteur.set(auteur, { couleurs: new Set(), sx: 0, sy: 0, n: 0 });
+      const v = parAuteur.get(auteur);
+      v.couleurs.add(COULEURS[etat.couleurs[i]].nom);
+      v.sx += x; v.sy += y; v.n++;
+    }
+  }
+  return [...parAuteur.values()]
+    .sort((p, q) => q.n - p.n)
+    .slice(0, 4)
+    .map((v) => {
+      const dx = v.sx / v.n - cx, dy = v.sy / v.n - cy;
+      const cote = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? "au-dessus" : "en dessous") : (dx < 0 ? "à gauche" : "à droite");
+      return { couleurs: [...v.couleurs], cote };
+    });
 }
 
 // Obtient le commentaire de l'IA sur les pixels posés pendant ce tour.
