@@ -1,7 +1,7 @@
 "use strict";
 
 /*
-  Page d'admin de Tout est beau.
+  Page d'admin de Lovely.
   Le mot de passe est vérifié par le serveur (/api/admin) à chaque action.
   Il est gardé dans sessionStorage : il s'efface quand on ferme l'onglet.
 */

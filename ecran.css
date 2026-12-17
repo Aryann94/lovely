@@ -1,8 +1,8 @@
-/* ===== L'écran de l'abribus : à partager en visio ===== */
+/* ===== L'écran de l'abribus : à partager en visio =====
+   Les couleurs et les polices de la marque sont dans marque.css. */
 :root {
-  --encre: #161616;
   --clair: #f4f1ea;
-  --accent: #e4572e;
+  --accent: var(--violet-clair);   /* sur fond sombre, le violet clair reste lisible */
   --gris-clair: #bdb7ab;
   --gris: #8f897d;
 }
@@ -13,8 +13,9 @@ html, body { height: 100%; }
 body {
   background: var(--encre);
   color: var(--clair);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--police-texte);
   line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 
@@ -35,7 +36,7 @@ body {
   padding: 28px 24px 28px 40px;
   gap: 16px 24px;
 }
-h1 { grid-column: 1 / -1; font-size: 36px; line-height: 1.1; letter-spacing: -0.01em; }
+h1 { grid-column: 1 / -1; font-size: 48px; color: var(--clair); }
 .cadre-toile { position: relative; min-height: 0; grid-column: 2; grid-row: 2; }
 #toile { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
@@ -48,10 +49,10 @@ h1 { grid-column: 1 / -1; font-size: 36px; line-height: 1.1; letter-spacing: -0.
   flex-direction: column;
   gap: 8px;
 }
-.qr-image { width: 120px; height: 120px; padding: 8px; background: #fff; border-radius: 8px; }
+.qr-image { width: 120px; height: 120px; padding: 8px; background: #fff; border-radius: 10px; }
 .qr-image canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
-.qr-texte p { font-size: 14px; color: var(--gris-clair); }
-.qr-texte .adresse { font-size: 13px; color: var(--gris); overflow-wrap: anywhere; }
+.qr-texte p { font-family: var(--police-pixel); font-size: 14px; color: var(--clair); white-space: nowrap; }
+.qr-texte .adresse { font-family: var(--police-texte); font-size: 13px; color: var(--gris); overflow-wrap: anywhere; }
 
 /* ----- Les compliments qui défilent ----- */
 .cote-compliments {
@@ -60,7 +61,8 @@ h1 { grid-column: 1 / -1; font-size: 36px; line-height: 1.1; letter-spacing: -0.
   gap: 16px;
   padding: 36px 32px 28px 8px;
 }
-.etiquette { font-size: 15px; font-weight: 700; color: var(--accent); }
+/* « L'IA a dit » : la voix de l'IA, en pixels violets */
+.etiquette { font-family: var(--police-pixel); font-size: 18px; font-weight: 500; color: var(--accent); }
 
 .defile {
   list-style: none;
@@ -85,7 +87,7 @@ h1 { grid-column: 1 / -1; font-size: 36px; line-height: 1.1; letter-spacing: -0.
   from { opacity: 0; transform: translateY(-14px); }
 }
 
-.compteur { font-size: 14px; color: var(--gris); font-variant-numeric: tabular-nums; }
+.compteur { font-family: var(--police-pixel); font-size: 15px; color: var(--gris); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
   .defile li.arrive { animation: none; }

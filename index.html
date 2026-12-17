@@ -4,10 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#161616">
-  <title>Tout est beau</title>
+  <title>Lovely</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='266 -646 760 760' shape-rendering='crispEdges'%3E%3Crect x='266' y='-646' width='760' height='760' rx='150' fill='%23161616'/%3E%3Cpath fill='%237a3cff' d='M456 -494h152v76h-152zM684 -494h152v76h-152zM380 -418h532v76h-532zM380 -342h532v76h-532zM456 -266h380v76h-380zM532 -190h228v76h-228zM608 -114h76v76h-76z'/%3E%3C/svg%3E">
+  <link rel="preload" href="polices/GeistPixel-Square.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="marque.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-vue="accueil">
+<!-- Le logo Lovely (« l♥vely ») : dessiné une seule fois ici, puis réutilisé avec <use> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="logo-lovely" viewBox="38 -722 2698 874">
+    <path fill="currentColor" d="M38 0V-76H152V-646H38V-722H152V-684H190V-646H228V-76H342V0ZM1102 -76V-152H1064V-266H1026V-380H988V-532H1064V-380H1102V-266H1140V-152H1178V-76H1216V-152H1254V-266H1292V-380H1330V-532H1406V-380H1368V-266H1330V-152H1292V-76H1254V0H1140V-76ZM1482 -76V-152H1444V-380H1482V-456H1520V-494H1558V-532H1786V-494H1824V-456H1862V-380H1900V-228H1520V-152H1558V-114H1596V-76H1786V-114H1824V-152H1900V-76H1862V-38H1786V0H1558V-38H1520V-76ZM1520 -380V-304H1824V-380H1786V-418H1748V-456H1596V-418H1558V-380ZM1938 0V-76H2052V-646H1938V-722H2052V-684H2090V-646H2128V-76H2242V0ZM2394 -76V-190H2356V-304H2318V-418H2280V-532H2356V-418H2394V-304H2432V-190H2470V-76H2546V-190H2584V-304H2622V-418H2660V-532H2736V-418H2698V-304H2660V-190H2622V-76H2584V0H2546V76H2508V114H2470V152H2318V76H2470V0H2432V-76Z"/>
+    <path style="fill: var(--coeur)" d="M456 -494h152v76h-152zM684 -494h152v76h-152zM380 -418h532v76h-532zM380 -342h532v76h-532zM456 -266h380v76h-380zM532 -190h228v76h-228zM608 -114h76v76h-76z"/>
+  </symbol>
+</svg>
 <main class="scene">
 
   <!-- ===== LA TOILE COMMUNE, en plein écran (comme sur r/place) ===== -->
@@ -22,7 +32,7 @@
 
     <header class="barre-haut" id="barre-haut">
       <div class="titre">
-        <h1>Tout est beau</h1>
+        <h1 class="logo-titre"><svg class="logo" role="img" aria-label="Lovely"><use href="#logo-lovely"/></svg></h1>
         <p class="sous-titre">Dessine quelque chose sur la toile commune, et l'IA te dira ce qu'elle en pense.</p>
       </div>
       <div class="barre-droite">
@@ -48,8 +58,8 @@
 
     <!-- 1. Accueil, juste après avoir scanné le QR code -->
     <div class="vue active" id="vue-accueil">
-      <h2>Tout est beau</h2>
-      <p>Tu as <strong>20 pixels</strong> pour dessiner sur la toile commune de l'abribus. Une IA regardera ton dessin.</p>
+      <h2>Tu as 20 pixels.</h2>
+      <p>Dessine ce que tu veux sur la toile commune de l'abribus. Une IA regardera ton dessin.</p>
       <p class="ferme" id="retire" hidden>Ton dessin a été retiré de la toile. Tu peux en faire un autre.</p>
       <p class="ferme" id="ferme" hidden>La toile est fermée pour le moment. Tu peux la regarder, mais pas dessiner.</p>
       <button id="commencer" class="btn" type="button">Commencer</button>

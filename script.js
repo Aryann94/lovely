@@ -1,8 +1,8 @@
 "use strict";
 
 /*
-  Tout est beau
-  -------------
+  Lovely (anciennement « Tout est beau »)
+  -------------------------------------
   Sur téléphone : toute l'expérience du passant, en plein écran.
   Sur grand écran (1000 px et plus) : la toile commune en grand à gauche,
   l'expérience à droite. Comme sur r/place, on se déplace et on zoome dans la toile.
@@ -297,7 +297,7 @@ function dessinerEcran() {
     ctx.lineWidth = Math.max(2, e / 10);
     ctx.strokeStyle = "#161616";
     ctx.strokeRect(gx - 1, gy - 1, e + 2, e + 2);
-    ctx.strokeStyle = COULEURS[session.couleur].hex === "#1a1a1a" ? "#e4572e" : COULEURS[session.couleur].hex;
+    ctx.strokeStyle = COULEURS[session.couleur].hex === "#1a1a1a" ? "#7a3cff" : COULEURS[session.couleur].hex;
     ctx.strokeRect(gx + 1, gy + 1, e - 2, e - 2);
   }
 }

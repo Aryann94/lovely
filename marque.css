@@ -1,0 +1,45 @@
+/* ===== La marque Lovely : polices, couleurs et logo, communs aux trois pages =====
+   Polices Geist et Geist Pixel (Vercel, licence libre SIL OFL 1.1, voir polices/OFL.txt),
+   hébergées dans le projet : aucun service extérieur n'est appelé. */
+
+@font-face {
+  font-family: "Geist Pixel";
+  src: url("polices/GeistPixel-Square.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("polices/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Couleurs de la marque */
+  --violet: #7a3cff;          /* la couleur principale : le cœur du logo, les boutons d'action, l'IA */
+  --violet-clair: #a98bff;    /* le même violet, lisible sur fond sombre (écran de l'abribus) */
+  --violet-fonce: #5a1fe0;    /* survol et appui des boutons violets */
+  --creme: #efebe3;           /* le fond clair */
+  --papier: #fbf9f4;          /* le fond de la toile */
+  --encre: #161616;           /* le texte, et le noir de l'abribus */
+
+  /* Polices : le pixel pour la voix de la marque (titres, chiffres, phrases courtes),
+     Geist pour lire (consignes, compliments, boutons) */
+  --police-pixel: "Geist Pixel", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --police-texte: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ----- Le logo : « l♥vely », dessiné en chemins (pas d'image), le cœur prend la couleur --coeur ----- */
+.logo {
+  display: block;
+  height: 1em;                 /* la hauteur se règle avec font-size */
+  width: auto;
+  aspect-ratio: 2698 / 874;
+  overflow: visible;
+  color: inherit;              /* les lettres prennent la couleur du texte */
+  --coeur: var(--violet);
+}
+.logo-titre { margin: 0; line-height: 0; }

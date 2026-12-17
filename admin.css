@@ -1,8 +1,9 @@
-/* ===== Page d'admin : mêmes couleurs que le site ===== */
+/* ===== Page d'admin : mêmes couleurs et polices que le site (voir marque.css) ===== */
 :root {
-  --fond: #efebe3;
-  --texte: #161616;
-  --accent: #e4572e;
+  --fond: var(--creme);
+  --texte: var(--encre);
+  --accent: var(--violet);
+  --danger: #c4321c;           /* rouge réservé aux actions qui effacent */
   --gris: #6b665e;
   --trait: #d8d2c6;
 }
@@ -13,13 +14,15 @@
 body {
   background: var(--fond);
   color: var(--texte);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--police-texte);
   line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
 }
 
 .admin { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
-h1 { font-size: 26px; line-height: 1.15; }
-h2 { font-size: 19px; margin-bottom: 6px; }
+h1, h2 { font-family: var(--police-pixel); font-weight: 500; }
+h1 { font-size: 28px; line-height: 1.15; }
+h2 { font-size: 20px; margin-bottom: 6px; }
 
 /* Connexion */
 .connexion { max-width: 360px; margin: 12vh auto 0; display: flex; flex-direction: column; gap: 10px; }
@@ -42,13 +45,13 @@ h2 { font-size: 19px; margin-bottom: 6px; }
   min-height: 48px;
   padding: 10px 22px;
   border: 1px solid var(--texte);
-  border-radius: 999px;
+  border-radius: 14px;
   background: var(--texte);
   color: var(--fond);
   cursor: pointer;
 }
 .btn.secondaire { background: transparent; color: var(--texte); }
-.btn.rouge { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.rouge { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn:disabled { opacity: .5; cursor: wait; }
 .lien { font: inherit; background: none; border: 0; padding: 0; color: var(--texte); text-decoration: underline; cursor: pointer; }
 .btn:focus-visible, .lien:focus-visible, a:focus-visible, input:focus-visible, canvas:focus-visible {
@@ -63,6 +66,7 @@ h2 { font-size: 19px; margin-bottom: 6px; }
 .chiffres { margin-top: 10px; font-size: 17px; color: var(--gris); font-variant-numeric: tabular-nums; }
 .chiffres strong { color: var(--texte); }
 .message { min-height: 1.45em; margin-top: 6px; font-weight: 600; color: var(--accent); }
+.chiffres strong { font-family: var(--police-pixel); font-weight: 500; font-size: 20px; }
 
 .bloc { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--trait); }
 .aide { color: var(--gris); margin-bottom: 14px; max-width: 62ch; }

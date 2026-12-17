@@ -67,9 +67,9 @@ function dessiner() {
       ctx.fillRect(ox + x * e, oy + y * e, e, e);
     }
   });
-  // Un cadre orange autour du dessin
+  // Un cadre violet autour du dessin
   if (xmax >= 0) {
-    ctx.strokeStyle = `rgba(228, 87, 46, ${force})`;
+    ctx.strokeStyle = `rgba(169, 139, 255, ${force})`;   // violet clair de la marque
     ctx.lineWidth = Math.max(2, e / 4);
     const marge = e * 0.8;
     ctx.strokeRect(ox + xmin * e - marge, oy + ymin * e - marge, (xmax - xmin + 1) * e + 2 * marge, (ymax - ymin + 1) * e + 2 * marge);
