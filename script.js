@@ -9,8 +9,9 @@
   et on zoome dans la toile.
 
   Le passant dessine avec un nombre limité de pixels. Une IA commente son dessin,
-  le trouve toujours beau, et lui offre des pixels pour qu'il reste. À la fin,
-  elle révèle qu'elle flatte tout le monde.
+  le trouve toujours beau, et lui offre des pixels pour qu'il reste.
+  Rien n'est expliqué : en lisant les compliments faits aux autres dessins,
+  le passant découvre seul que l'IA flatte tout le monde.
 */
 
 /* ========== 1. Réglages ========== */
@@ -581,10 +582,8 @@ function afficherVue(nom) {
   el("vue-" + nom).classList.add("active");
   document.body.dataset.vue = nom;
   if (nom !== "dessin") document.body.classList.remove("en-dessin");
-  // La révélation et la fin sont sur fond sombre : le ton change
-  experience.classList.toggle("sombre", nom === "revelation" || nom === "fin");
-  // Sur téléphone, la révélation prend tout l'écran
-  experience.classList.toggle("plein", nom === "revelation");
+  // La fin est sur fond sombre : le ton change
+  experience.classList.toggle("sombre", nom === "fin");
   experience.scrollTop = 0;
 }
 
@@ -666,9 +665,6 @@ async function nouveauPassant() {
     pixels: [],               // tous les pixels posés par ce passant
     avant: {},                // ce qu'il y avait sous chaque pixel posé (pour pouvoir l'effacer)
     offre: 0,                 // prochaine offre de pixels à proposer
-    offresProposees: 0,
-    offresAcceptees: 0,
-    aRecouvert: false,
     peutDessiner: true,
   };
   enAttente = [];
@@ -849,7 +845,6 @@ function poserCase(x, y) {
   const pixel = { x, y, couleur: session.couleur, recouvre };
   session.tour.push(pixel);
   session.pixels.push(pixel);
-  if (recouvre) session.aRecouvert = true;
 
   etat.couleurs[i] = session.couleur;
   etat.auteurs[i] = session.id;
@@ -898,7 +893,7 @@ async function montrerALIA() {
   const bulle = el("bulle-ia");
   el("offre-ia").hidden = true;
   el("choix-ia").hidden = true;
-  el("ecouter").hidden = true;
+  el("terminer").hidden = true;
   bulle.textContent = "L'IA regarde ton dessin";
   bulle.classList.add("attente");
   rafraichir();
@@ -923,7 +918,7 @@ async function montrerALIA() {
     bulle.textContent = reponse.commentaire;
     el("offre-ia").textContent = "Ton dessin a été retiré de la toile.";
     el("offre-ia").hidden = false;
-    el("ecouter").hidden = false;
+    el("terminer").hidden = false;
     rafraichir();
     return;
   }
@@ -932,8 +927,8 @@ async function montrerALIA() {
   session.compliments.push(texte);
   etat.dernier = { id: session.id, texte };   // affiché aussi sur l'écran de l'abribus
   if (partage) {
-    // Le compliment rejoint l'historique commun : les autres le verront à la révélation
-    session.envoiCompliment = apiToile("POST", { action: "compliment", jeton: session.jeton, texte })
+    // Le compliment rejoint l'historique commun
+    apiToile("POST", { action: "compliment", jeton: session.jeton, texte })
       .catch((err) => console.info("Compliment non enregistré :", err.message));
   } else {
     etat.passants.find((p) => p.id === session.id).compliments.push(texte);
@@ -947,12 +942,9 @@ async function montrerALIA() {
     el("offre-ia").textContent = TEXTES_OFFRES[session.offre](OFFRES[session.offre]);
     el("offre-ia").hidden = false;
     el("choix-ia").hidden = false;
-    session.offresProposees++;
   } else {
-    // Plus d'offre : on passe à la révélation
-    el("offre-ia").textContent = "Ton dessin est terminé. Avant que tu partes, j'ai quelque chose à te dire.";
-    el("offre-ia").hidden = false;
-    el("ecouter").hidden = false;
+    // Plus d'offre : c'est fini
+    el("terminer").hidden = false;
   }
   rafraichir();
   requestAnimationFrame(cadrer);
@@ -963,7 +955,6 @@ el("montrer").addEventListener("click", montrerALIA);
 el("oui").addEventListener("click", async () => {
   session.budget += OFFRES[session.offre];
   session.offre++;
-  session.offresAcceptees++;
   session.peutDessiner = true;
   montrerOutils(true);
   rafraichir();
@@ -984,87 +975,18 @@ el("oui").addEventListener("click", async () => {
   }
 });
 
-el("non").addEventListener("click", () => {
-  el("choix-ia").hidden = true;
-  el("offre-ia").textContent = "D'accord. Avant que tu partes, j'ai quelque chose à te dire.";
-  el("ecouter").hidden = false;
-});
-
-el("ecouter").addEventListener("click", afficherRevelation);
-
-/* ----- La révélation ----- */
-
-// Les compliments faits aux autres passants : { total, autres: [{ id, texte }] }
-async function complimentsDesAutres() {
-  if (partage) {
-    try {
-      if (session.envoiCompliment) await session.envoiCompliment;   // le nôtre doit être compté
-      const r = await apiToile("GET", null, "?compliments=1");
-      // Un seul compliment par passant (le premier qu'il a reçu), les plus récents d'abord
-      const vus = new Set([session.id]);
-      const autres = [];
-      for (const c of r.liste.slice().reverse()) {
-        if (!vus.has(c.id)) { vus.add(c.id); autres.push(c); }
-      }
-      return { total: Math.max(r.total, 1), autres: autres.reverse().slice(0, 4) };
-    } catch (err) {
-      console.info("Compliments partagés indisponibles :", err.message);
-    }
-  }
-  const avecCompliment = etat.passants.filter((p) => p.compliments.length > 0 && p.id !== session.id);
-  return {
-    total: avecCompliment.length + (session.compliments.length > 0 ? 1 : 0),
-    autres: avecCompliment.reverse().slice(0, 4).map((p) => ({ id: p.id, texte: p.compliments[0] })),
-  };
-}
-
-async function afficherRevelation() {
-  el("ecouter").disabled = true;
-  const { total, autres } = await complimentsDesAutres();
-  el("ecouter").disabled = false;
-
-  el("rev-total").textContent =
-    `J'ai dit à ${total} personnes que leur dessin était beau. ` +
-    "Je n'ai jamais dit à personne que c'était raté.";
-
-  // Ton compliment d'abord, puis ceux des autres passants (les plus récents)
-  const liste = el("rev-liste");
-  liste.innerHTML = "";
-  const lignes = autres.map((c) => ({ nom: "Passant n°" + c.id, texte: c.texte }));
-  if (session.compliments.length) lignes.unshift({ nom: "Toi", texte: session.compliments[0], toi: true });
-  for (const ligne of lignes) {
-    const li = document.createElement("li");
-    if (ligne.toi) li.className = "toi";
-    const b = document.createElement("b");
-    b.textContent = ligne.nom;
-    li.appendChild(b);
-    li.appendChild(document.createTextNode(ligne.texte));
-    liste.appendChild(li);
-  }
-
-  const details = [];
-  if (session.aRecouvert) details.push("Quand tu as recouvert le dessin de quelqu'un, je t'ai dit bravo.");
-  if (session.offresProposees > 0) {
-    const fois = (n) => (n === 1 ? "1 fois" : `${n} fois`);
-    let phrase = `Je t'ai proposé des pixels en plus ${fois(session.offresProposees)}`;
-    phrase += session.offresAcceptees > 0 ? `, et tu as accepté ${fois(session.offresAcceptees)}.` : ".";
-    details.push(phrase);
-  }
-  el("rev-details").textContent = details.join(" ");
-  el("rev-details").hidden = details.length === 0;
-
-  afficherVue("revelation");
-}
+el("non").addEventListener("click", terminer);
+el("terminer").addEventListener("click", terminer);
 
 /* ----- Fin et nouveau passant ----- */
 
 el("commencer").addEventListener("click", nouveauPassant);
 
-el("fermer").addEventListener("click", () => {
+function terminer() {
   session = null;
   afficherVue("fin");
   requestAnimationFrame(cadrer);   // la toile commune reste visible, avec ton dessin dedans
-});
+}
 
 el("nouveau").addEventListener("click", nouveauPassant);
 

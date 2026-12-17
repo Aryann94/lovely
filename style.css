@@ -135,8 +135,6 @@ button { -webkit-tap-highlight-color: transparent; }
   box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
   transition: background-color 0.4s, color 0.4s;
 }
-/* La révélation prend tout l'écran */
-.experience.plein { top: 0; max-height: none; border-radius: 0; padding-top: max(24px, env(safe-area-inset-top)); }
 
 .vue { display: none; }
 .vue.active { display: flex; flex-direction: column; gap: 12px; }
@@ -228,30 +226,10 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 @keyframes points { to { width: 1.2em; } }
 
-/* ----- Révélation et fin : plus sèches, sur fond sombre ----- */
+/* ----- Fin : plus sèche, sur fond sombre ----- */
 .experience.sombre { background: var(--encre); color: #f4f1ea; }
 .experience.sombre .btn { background: #f4f1ea; color: var(--encre); border-color: #f4f1ea; }
 .experience.sombre .lien { color: var(--gris-clair); }
-
-#vue-revelation h2 { font-size: 28px; line-height: 1.15; }
-#vue-revelation p { font-size: 17px; }
-#vue-revelation .btn { margin-top: 8px; }
-.liste-compliments {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.liste-compliments li {
-  border: 1px solid #3a3833;
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 15px;
-}
-.liste-compliments li b { display: block; font-size: 12px; color: #8f897d; font-weight: 600; }
-.liste-compliments li.toi { border: 2px solid var(--accent); }
 
 #vue-fin { align-items: center; text-align: center; gap: 6px; }
 .fin-phrase { font-weight: 700; font-size: 22px; line-height: 1.3; }
@@ -330,7 +308,6 @@ button { -webkit-tap-highlight-color: transparent; }
     box-shadow: none;
     padding: 32px 28px;
   }
-  .experience.plein { padding-top: 32px; }
   #vue-accueil { padding-top: 10vh; }
   #vue-accueil h2 { font-size: 40px; }
   #vue-fin { padding-top: 30vh; }

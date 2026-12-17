@@ -6,7 +6,7 @@
   ajoutées par l'intégration Vercel ; UPSTASH_REDIS_REST_URL / _TOKEN marchent aussi).
 
   GET  /api/toile                 -> la toile et le dernier compliment
-  GET  /api/toile?compliments=1   -> les derniers compliments (pour la révélation)
+  GET  /api/toile?compliments=1   -> les derniers compliments
   POST /api/toile { action: ... } -> commencer, poser, accepter, effacer, compliment
 
   Le nombre de pixels de chaque passant est compté ici, sur le serveur :
