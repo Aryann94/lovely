@@ -1,0 +1,246 @@
+/* ===== Couleurs et base ===== */
+:root {
+  --fond: #efebe3;      /* blanc cassé */
+  --encre: #161616;     /* noir */
+  --accent: #e4572e;    /* couleur d'accent */
+  --gris: #6b665d;
+  --carte: #fbf9f4;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  background: var(--fond);
+  color: var(--encre);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.45;
+}
+
+h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+p { margin: 0; }
+
+.etiquette {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+/* ===== Mise en page générale : écran à gauche, téléphone à droite ===== */
+.scene {
+  min-height: 100vh;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 32px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 48px;
+  align-items: center;
+}
+
+/* ===== Écran public ===== */
+.ecran {
+  background: var(--encre);
+  color: #f4f1ea;
+  border-radius: 14px;
+  padding: 28px;
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.5);
+}
+
+.ecran-entete h1 { font-size: 40px; }
+.ecran-entete p { margin-top: 6px; color: #bdb7ab; font-size: 17px; }
+
+.ecran-corps {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  gap: 28px;
+  align-items: start;
+}
+
+#toile-publique {
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 1;
+  display: block;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
+
+.ecran-cote { display: flex; flex-direction: column; gap: 28px; }
+
+.qr { display: flex; flex-direction: column; gap: 8px; }
+.qr canvas {
+  width: 100%;
+  max-width: 168px;
+  aspect-ratio: 1;
+  background: #fff;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
+.qr span { font-size: 12px; color: #8f897d; }
+
+.dernier { display: flex; flex-direction: column; gap: 8px; }
+.dernier p { font-size: 19px; line-height: 1.35; }
+.auteur { font-size: 13px; color: #8f897d; }
+
+.ecran-pied {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid #333;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12px;
+  color: #8f897d;
+}
+
+.lien {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: #bdb7ab;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ===== Téléphone ===== */
+.telephone-cadre {
+  width: 350px;
+  height: 720px;
+  background: var(--encre);
+  border-radius: 46px;
+  padding: 12px;
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.5);
+}
+
+.telephone-ecran {
+  height: 100%;
+  background: var(--carte);
+  border-radius: 35px;
+  overflow-y: auto;
+  padding: 30px 20px 24px;
+}
+
+.vue { display: none; }
+.vue.active { display: flex; flex-direction: column; gap: 14px; }
+
+#vue-accueil { padding-top: 120px; }
+#vue-accueil h2 { font-size: 34px; }
+#vue-fin { padding-top: 200px; text-align: center; }
+
+.petit { font-size: 13px; color: var(--gris); }
+
+.barre {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--gris);
+}
+.barre strong { color: var(--encre); font-size: 16px; }
+
+#toile-tel {
+  width: 100%;
+  aspect-ratio: 1;
+  display: block;
+  border: 1px solid #d9d4c9;
+  border-radius: 4px;
+  touch-action: none;       /* empêche le défilement quand on dessine au doigt */
+  cursor: crosshair;
+  image-rendering: pixelated;
+}
+#toile-tel.verrouillee { cursor: default; opacity: 0.85; }
+
+.palette { display: flex; flex-wrap: wrap; gap: 9px; }
+.palette button {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  padding: 0;
+}
+.palette button[aria-checked="true"] {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Boutons */
+.btn {
+  background: var(--encre);
+  color: #fff;
+  border: 1.5px solid var(--encre);
+  border-radius: 999px;
+  padding: 12px 18px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn.secondaire { background: transparent; color: var(--encre); }
+.btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.btn:focus-visible, .palette button:focus-visible, .lien:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Zone de l'IA */
+.zone-ia {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: #fff;
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+}
+.zone-ia[hidden] { display: none; }
+.bulle { font-size: 16px; }
+.offre { font-weight: 600; }
+.choix { display: flex; flex-direction: column; gap: 8px; }
+.choix[hidden], .offre[hidden], #ecouter[hidden] { display: none; }
+
+.attente::after {
+  content: "…";
+  animation: points 1.2s steps(4, end) infinite;
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  width: 0;
+}
+@keyframes points { to { width: 1.2em; } }
+
+/* Révélation */
+#vue-revelation h2 { font-size: 24px; }
+.liste-compliments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.liste-compliments li {
+  background: #fff;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.liste-compliments li b { display: block; font-size: 12px; color: var(--gris); }
+.liste-compliments li.toi { border: 2px solid var(--accent); }
+.fin-phrase { font-weight: 700; font-size: 18px; }
+
+/* ===== Petits écrans : le téléphone passe sous l'écran public ===== */
+@media (max-width: 1000px) {
+  .scene { grid-template-columns: 1fr; padding: 20px; gap: 32px; }
+  .ecran-corps { grid-template-columns: 1fr; }
+  .ecran-cote { flex-direction: row; align-items: flex-start; }
+  .qr canvas { max-width: 110px; }
+  .telephone { justify-self: center; width: 100%; max-width: 350px; }
+  .telephone-cadre { width: 100%; height: auto; }
+  .telephone-ecran { height: auto; min-height: 660px; }
+  .ecran-pied { flex-direction: column; }
+}
