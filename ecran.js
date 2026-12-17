@@ -9,7 +9,7 @@
 */
 
 const TAILLE = 64;
-const FOND_TOILE = "#fbf9f4";
+const FOND_TOILE = "#f7f5fa";   // --papier dans marque.css
 const COULEURS = ["#1a1a1a", "#ffffff", "#e4572e", "#f3a712", "#f6d743", "#4c956c", "#2e5eaa", "#7b4fa0"];
 const RAFRAICHISSEMENT = 2500;   // la toile
 const INTERVALLE_COMPLIMENT = 7000;   // un compliment arrive toutes les 7 secondes
@@ -56,7 +56,7 @@ function dessiner() {
   const t = (performance.now() - eclairage.debut) / DUREE_ECLAIRAGE;
   if (t >= 1) { eclairage = null; return; }
   const force = Math.min(1, t * 5, (1 - t) * 4);   // monte vite, reste, redescend
-  ctx.fillStyle = `rgba(251, 249, 244, ${0.78 * force})`;
+  ctx.fillStyle = `rgba(247, 245, 250, ${0.78 * force})`;
   let xmin = TAILLE, xmax = -1, ymin = TAILLE, ymax = -1;
   toile.couleurs.forEach((c, i) => {
     if (c < 0) return;

@@ -1,6 +1,8 @@
-/* ===== La marque Lovely : polices, couleurs et logo, communs aux trois pages =====
+/* ===== La marque Lovely : polices, couleurs, espacements et logo, communs aux trois pages =====
    Polices Geist et Geist Pixel (Vercel, licence libre SIL OFL 1.1, voir polices/OFL.txt),
-   hébergées dans le projet : aucun service extérieur n'est appelé. */
+   hébergées dans le projet : aucun service extérieur n'est appelé.
+
+   Tout est construit sur une base de 8 px : espacements, rayons, tailles de texte et hauteurs de ligne. */
 
 @font-face {
   font-family: "Geist Pixel";
@@ -18,19 +20,47 @@
 }
 
 :root {
-  /* Couleurs de la marque */
-  --violet: #7a3cff;          /* la couleur principale : le cœur du logo, les boutons d'action, l'IA */
-  --violet-clair: #a98bff;    /* le même violet, lisible sur fond sombre (écran de l'abribus) */
-  --violet-fonce: #5a1fe0;    /* survol et appui des boutons violets */
-  --creme: #efebe3;           /* le fond clair */
-  --papier: #fbf9f4;          /* le fond de la toile */
+  /* ----- Couleurs ----- */
+  --violet: #7a3cff;          /* couleur principale : cœur du logo, boutons d'action */
+  --violet-fonce: #5a1fe0;    /* le violet pour du texte sur fond clair (contraste 6:1), et le survol des boutons */
+  --violet-clair: #a98bff;    /* le violet pour du texte sur fond sombre (écran de l'abribus) */
+  --violet-voile: rgba(122, 60, 255, 0.10);   /* fond teinté des messages */
+  --fond: #e7e3ef;            /* le fond clair, un gris légèrement violet */
+  --papier: #f7f5fa;          /* le fond de la toile */
   --encre: #161616;           /* le texte, et le noir de l'abribus */
+  --clair: #f1eff6;           /* le texte sur fond sombre */
+  --gris: #5d5868;            /* texte secondaire sur fond clair (contraste 5,3:1) */
+  --gris-clair: #b3adc0;      /* texte secondaire sur fond sombre */
+  --ligne: #d2cddc;           /* traits fins sur fond clair */
+  --rouge: #b0261a;           /* erreurs et actions qui effacent */
 
-  /* Polices : le pixel pour la voix de la marque (titres, chiffres, phrases courtes),
-     Geist pour lire (consignes, compliments, boutons) */
+  /* ----- Espacements : uniquement des multiples de 8 ----- */
+  --e-1: 8px;     /* dans un groupe : un titre et son texte, une étiquette et sa valeur */
+  --e-2: 16px;    /* entre deux éléments voisins mais distincts */
+  --e-3: 24px;    /* entre deux groupes : le texte et le bouton */
+  --e-4: 32px;    /* marges des panneaux sur grand écran */
+  --e-6: 48px;
+  --e-8: 64px;
+
+  /* ----- Rayons : trois tailles, du plus petit objet au plus grand ----- */
+  --r-1: 8px;     /* petits contrôles : couleurs, pastilles, zoom */
+  --r-2: 16px;    /* boutons, bulles, cartes */
+  --r-3: 24px;    /* panneaux : le panneau du bas, la fenêtre du QR code */
+
+  /* ----- Texte : tailles et hauteurs de ligne sur la base de 8 ----- */
+  --t-12: 12px; --l-12: 16px;   /* petites aides */
+  --t-16: 16px; --l-16: 24px;   /* texte courant, boutons */
+  --t-24: 24px; --l-24: 32px;   /* ce que dit l'IA, phrases importantes */
+  --t-32: 32px; --l-32: 40px;   /* titres sur téléphone, compteur */
+  --t-48: 48px; --l-48: 56px;   /* titres sur grand écran, logo */
+
+  /* ----- Polices : le pixel pour la voix de la marque (titres, chiffres, phrases courtes),
+     Geist pour lire (consignes, compliments, boutons) ----- */
   --police-pixel: "Geist Pixel", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --police-texte: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+
+::selection { background: var(--violet); color: #fff; }
 
 /* ----- Le logo : « l♥vely », dessiné en chemins (pas d'image), le cœur prend la couleur --coeur ----- */
 .logo {
@@ -43,3 +73,6 @@
   --coeur: var(--violet);
 }
 .logo-titre { margin: 0; line-height: 0; }
+
+/* ----- Icônes Pixelarticons : grille de 24, affichées en 24 px (ou 16 px dans le texte) ----- */
+.icone { width: 24px; height: 24px; flex: none; display: block; }

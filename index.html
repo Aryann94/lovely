@@ -17,6 +17,12 @@
     <path fill="currentColor" d="M38 0V-76H152V-646H38V-722H152V-684H190V-646H228V-76H342V0ZM1102 -76V-152H1064V-266H1026V-380H988V-532H1064V-380H1102V-266H1140V-152H1178V-76H1216V-152H1254V-266H1292V-380H1330V-532H1406V-380H1368V-266H1330V-152H1292V-76H1254V0H1140V-76ZM1482 -76V-152H1444V-380H1482V-456H1520V-494H1558V-532H1786V-494H1824V-456H1862V-380H1900V-228H1520V-152H1558V-114H1596V-76H1786V-114H1824V-152H1900V-76H1862V-38H1786V0H1558V-38H1520V-76ZM1520 -380V-304H1824V-380H1786V-418H1748V-456H1596V-418H1558V-380ZM1938 0V-76H2052V-646H1938V-722H2052V-684H2090V-646H2128V-76H2242V0ZM2394 -76V-190H2356V-304H2318V-418H2280V-532H2356V-418H2394V-304H2432V-190H2470V-76H2546V-190H2584V-304H2622V-418H2660V-532H2736V-418H2698V-304H2660V-190H2622V-76H2584V0H2546V76H2508V114H2470V152H2318V76H2470V0H2432V-76Z"/>
     <path style="fill: var(--coeur)" d="M456 -494h152v76h-152zM684 -494h152v76h-152zM380 -418h532v76h-532zM380 -342h532v76h-532zM456 -266h380v76h-380zM532 -190h228v76h-228zM608 -114h76v76h-76z"/>
   </symbol>
+  <!-- Icônes : Pixelarticons (pixelarticons.com, licence MIT, Gerrit Halfmann) -->
+  <symbol id="ic-plus" viewBox="0 0 24 24" fill="currentColor"><path d="M13 11h7v2h-7v7h-2v-7H4v-2h7V4h2v7Z"/></symbol>
+  <symbol id="ic-moins" viewBox="0 0 24 24" fill="currentColor"><path d="M4 11h16v2H4z"/></symbol>
+  <symbol id="ic-cadrer" viewBox="0 0 24 24" fill="currentColor"><path d="M13 9h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm2-2h2v8h-2z"/><path d="M13 3h8v2h-8zm-2 12H9v-2h2zm-2 2H7v-2h2zm-2 2H5v-2h2zm-2 2H3v-8h2z"/><path d="M11 21H3v-2h8z"/></symbol>
+  <symbol id="ic-qr" viewBox="0 0 24 24" fill="currentColor"><path d="M7 22H4v-2h3v2Zm6 0h-2v-3h2v3Zm4 0h-2v-5h2v5Zm5 0h-2v-2h2v2ZM4 20H2v-3h2v3Zm5 0H7v-3h2v3Zm-2-3H4v-2h3v2Zm6 0h-2v-2h2v2Zm9 0h-5v-2h5v2ZM4 13H2v-2h2v2Zm7 0H6v-2h5v2Zm7 0h-3v-2h3v2Zm4 0h-2v-2h2v2Zm-9-2h-2V6h2v5ZM7 9H4V7h3v2Zm13 0h-3V7h3v2ZM4 7H2V4h2v3Zm5 0H7V4h2v3Zm8 0h-2V4h2v3Zm5 0h-2V4h2v3ZM7 4H4V2h3v2Zm6 0h-2V2h2v2Zm7 0h-3V2h3v2Z"/></symbol>
+  <symbol id="ic-fermer" viewBox="0 0 24 24" fill="currentColor"><path d="M7 19H5V17H7V19ZM19 19H17V17H19V19ZM9 15V17H7V15H9ZM17 17H15V15H17V17ZM11 15H9V13H11V15ZM15 15H13V13H15V15ZM13 13H11V11H13V13ZM11 11H9V9H11V11ZM15 11H13V9H15V11ZM9 9H7V7H9V9ZM17 9H15V7H17V9ZM7 7H5V5H7V7ZM19 7H17V5H19V7Z"/></symbol>
 </svg>
 <main class="scene">
 
@@ -37,14 +43,14 @@
       </div>
       <div class="barre-droite">
         <span class="pastille coords" id="coords" hidden></span>
-        <button class="pastille bouton-qr" id="montrer-qr" type="button" aria-haspopup="dialog">QR code</button>
+        <button class="pastille bouton-qr" id="montrer-qr" type="button" aria-haspopup="dialog"><svg class="icone" aria-hidden="true" focusable="false"><use href="#ic-qr"/></svg><span>QR code</span></button>
       </div>
     </header>
 
     <div class="zoom" role="group" aria-label="Zoom">
-      <button id="zoom-plus" type="button" aria-label="Zoomer">+</button>
-      <button id="zoom-moins" type="button" aria-label="Dézoomer">−</button>
-      <button id="zoom-tout" type="button" aria-label="Voir toute la toile"><span class="icone-cadre" aria-hidden="true"></span></button>
+      <button id="zoom-plus" type="button" aria-label="Zoomer"><svg class="icone" aria-hidden="true" focusable="false"><use href="#ic-plus"/></svg></button>
+      <button id="zoom-moins" type="button" aria-label="Dézoomer"><svg class="icone" aria-hidden="true" focusable="false"><use href="#ic-moins"/></svg></button>
+      <button id="zoom-tout" type="button" aria-label="Voir toute la toile"><svg class="icone" aria-hidden="true" focusable="false"><use href="#ic-cadrer"/></svg></button>
     </div>
 
     <footer class="pied">
@@ -58,10 +64,12 @@
 
     <!-- 1. Accueil, juste après avoir scanné le QR code -->
     <div class="vue active" id="vue-accueil">
-      <h2>Tu as 20 pixels.</h2>
-      <p>Dessine ce que tu veux sur la toile commune de l'abribus. Une IA regardera ton dessin.</p>
-      <p class="ferme" id="retire" hidden>Ton dessin a été retiré de la toile. Tu peux en faire un autre.</p>
-      <p class="ferme" id="ferme" hidden>La toile est fermée pour le moment. Tu peux la regarder, mais pas dessiner.</p>
+      <div class="groupe">
+        <h2>Tu as 20 pixels.</h2>
+        <p>Dessine ce que tu veux sur la toile commune de l'abribus. Une IA regardera ton dessin.</p>
+        <p class="note" id="retire" hidden>Ton dessin a été retiré de la toile. Tu peux en faire un autre.</p>
+        <p class="note" id="ferme" hidden>La toile est fermée pour le moment. Tu peux la regarder, mais pas dessiner.</p>
+      </div>
       <button id="commencer" class="btn" type="button">Commencer</button>
     </div>
 
@@ -72,24 +80,32 @@
           <span id="numero-passant"></span>
           <span class="reste"><strong id="budget">20</strong> <span id="unite-budget">pixels</span></span>
         </div>
-        <div class="palette" id="palette" role="radiogroup" aria-label="Couleurs"></div>
-        <p class="aide" id="aide"></p>
+        <div class="groupe">
+          <div class="palette" id="palette" role="radiogroup" aria-label="Couleurs"></div>
+          <p class="aide" id="aide"></p>
+        </div>
         <button id="montrer" class="btn" type="button" disabled>Montrer mon dessin à l'IA</button>
       </div>
 
       <!-- Réponse de l'IA -->
       <div class="zone-ia" id="zone-ia" hidden aria-live="polite">
-        <p class="etiquette">L'IA</p>
-        <p class="bulle" id="bulle-ia"></p>
-        <p class="offre" id="offre-ia" hidden></p>
-        <div class="choix" id="choix-ia" hidden>
-          <button id="oui" class="btn" type="button">Oui, je continue</button>
-          <button id="non" class="btn secondaire" type="button">Non, j'ai fini</button>
+        <div class="groupe">
+          <p class="etiquette">L'IA</p>
+          <p class="bulle" id="bulle-ia"></p>
+        </div>
+        <div class="groupe groupe-offre">
+          <p class="offre" id="offre-ia" hidden></p>
+          <div class="choix" id="choix-ia" hidden>
+            <button id="oui" class="btn" type="button">Oui, je continue</button>
+            <button id="non" class="btn secondaire" type="button">Non, j'ai fini</button>
+          </div>
         </div>
         <!-- Fin du dessin : l'IA remercie, et on peut lire ce qu'elle a dit aux autres -->
         <div class="fin-ia" id="fin-ia" hidden>
-          <p class="offre" id="merci">Merci pour ton dessin.</p>
-          <p class="consigne" id="consigne">Touche les autres dessins pour lire ce que l'IA leur a dit.</p>
+          <div class="groupe">
+            <p class="merci" id="merci">Merci pour ton dessin.</p>
+            <p class="consigne" id="consigne">Touche les autres dessins pour lire ce que l'IA leur a dit.</p>
+          </div>
           <button id="terminer" class="lien" type="button">Terminer</button>
           <div class="supprimer" id="supprimer-fin" data-supprimer hidden>
             <button class="lien" type="button" data-demander>Supprimer mon dessin</button>
@@ -108,8 +124,10 @@
 
     <!-- Cet appareil a déjà dessiné aujourd'hui : un dessin par jour -->
     <div class="vue" id="vue-deja">
-      <p class="deja-phrase" id="deja-texte">Tu as déjà dessiné aujourd'hui. Reviens demain.</p>
-      <p class="consigne" id="deja-consigne">Touche les dessins pour lire ce que l'IA leur a dit.</p>
+      <div class="groupe">
+        <p class="deja-phrase" id="deja-texte">Tu as déjà dessiné aujourd'hui. Reviens demain.</p>
+        <p class="consigne" id="deja-consigne">Touche les dessins pour lire ce que l'IA leur a dit.</p>
+      </div>
       <div class="supprimer" id="supprimer-deja" data-supprimer hidden>
         <button class="lien" type="button" data-demander>Supprimer mon dessin</button>
         <div class="confirmer" data-confirmer hidden>
@@ -135,8 +153,10 @@
   <div class="fenetre-qr" id="fenetre-qr" role="dialog" aria-modal="true" aria-labelledby="titre-qr" hidden>
     <div class="carte-qr">
       <h2 id="titre-qr">Scanne pour dessiner</h2>
-      <div class="qr-code" id="qr-code"></div>
-      <p class="adresse-qr" id="adresse-qr"></p>
+      <div class="groupe groupe-qr">
+        <div class="qr-code" id="qr-code"></div>
+        <p class="adresse-qr" id="adresse-qr"></p>
+      </div>
       <button class="btn" id="fermer-qr" type="button">Fermer</button>
     </div>
   </div>

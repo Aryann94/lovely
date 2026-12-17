@@ -7,7 +7,7 @@
 */
 
 const TAILLE = 64;
-const FOND_TOILE = "#fbf9f4";
+const FOND_TOILE = "#f7f5fa";   // --papier dans marque.css
 const COULEURS = ["#1a1a1a", "#ffffff", "#e4572e", "#f3a712", "#f6d743", "#4c956c", "#2e5eaa", "#7b4fa0"];
 const CLE_MOT_DE_PASSE = "tout-est-beau-admin";
 
@@ -134,7 +134,7 @@ function dessinerApercu(canvas = el("apercu"), avecSelection = true) {
     ctx.fillRect((i % TAILLE) * t, Math.floor(i / TAILLE) * t, t, t);
   });
   if (!avecSelection || !choisi) return;
-  ctx.fillStyle = "rgba(251, 249, 244, .75)";
+  ctx.fillStyle = "rgba(247, 245, 250, .75)";
   toile.auteurs.forEach((a, i) => {
     if (a !== choisi) ctx.fillRect((i % TAILLE) * t, Math.floor(i / TAILLE) * t, t, t);
   });

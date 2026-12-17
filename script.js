@@ -20,7 +20,7 @@ const TAILLE = 64;            // la toile fait 64 x 64 cases
 const PIXELS_DEPART = 20;     // pixels donnés à chaque passant
 const OFFRES = [10, 5, 3];    // pixels « offerts » par l'IA pour retenir le passant
 const CLE_STOCKAGE = "tout-est-beau-v3";   // v3 : toile de 64 x 64
-const FOND_TOILE = "#fbf9f4";
+const FOND_TOILE = "#f7f5fa";   // --papier dans marque.css
 
 // Toutes ces couleurs sont des noms masculins (« ce rouge », « du bleu »).
 const COULEURS = [
@@ -281,7 +281,7 @@ function dessinerEcran() {
   // Dessin mis en avant : les autres dessins passent sous un voile couleur de la toile
   const enAvant = dessinChoisi ? dessinChoisi.id : surbrillanceParDefaut;
   if (enAvant) {
-    ctx.fillStyle = "rgba(251, 249, 244, 0.75)";
+    ctx.fillStyle = "rgba(247, 245, 250, 0.75)";
     for (let i = 0; i < etat.couleurs.length; i++) {
       if (etat.couleurs[i] < 0 || etat.auteurs[i] === enAvant) continue;
       const x = i % TAILLE, y = Math.floor(i / TAILLE);

@@ -1,10 +1,8 @@
 /* ===== L'écran de l'abribus : à partager en visio =====
-   Les couleurs et les polices de la marque sont dans marque.css. */
+   Couleurs, espacements (base 8), rayons, tailles de texte et polices : voir marque.css. */
 :root {
-  --clair: #f4f1ea;
   --accent: var(--violet-clair);   /* sur fond sombre, le violet clair reste lisible */
-  --gris-clair: #bdb7ab;
-  --gris: #8f897d;
+  --gris-sombre: #8d879a;          /* texte tertiaire sur fond sombre */
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -14,14 +12,15 @@ body {
   background: var(--encre);
   color: var(--clair);
   font-family: var(--police-texte);
-  line-height: 1.4;
-  -webkit-font-smoothing: antialiased;
+  font-size: var(--t-16);
+  line-height: var(--l-16);
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 .ecran {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 440px);
+  grid-template-columns: minmax(0, 1fr) clamp(304px, 28vw, 440px);
   grid-template-rows: minmax(0, 1fr);   /* tout tient dans la hauteur de l'écran */
   height: 100dvh;
 }
@@ -31,12 +30,12 @@ body {
 /* Deux colonnes : le QR code dans une colonne étroite à gauche, la toile à côté */
 .cote-toile {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
+  grid-template-columns: 136px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  padding: 28px 24px 28px 40px;
-  gap: 16px 24px;
+  padding: var(--e-4) var(--e-3) var(--e-4) var(--e-6);
+  gap: var(--e-3);
 }
-h1 { grid-column: 1 / -1; font-size: 48px; color: var(--clair); }
+h1 { grid-column: 1 / -1; font-size: var(--t-48); color: var(--clair); }
 .cadre-toile { position: relative; min-height: 0; grid-column: 2; grid-row: 2; }
 #toile { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
@@ -47,60 +46,72 @@ h1 { grid-column: 1 / -1; font-size: 48px; color: var(--clair); }
   align-self: end;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--e-2);
 }
-.qr-image { width: 120px; height: 120px; padding: 8px; background: #fff; border-radius: 10px; }
+.qr-image { width: 136px; height: 136px; padding: var(--e-1); background: #fff; border-radius: var(--r-2); }
 .qr-image canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
-.qr-texte p { font-family: var(--police-pixel); font-size: 14px; color: var(--clair); white-space: nowrap; }
-.qr-texte .adresse { font-family: var(--police-texte); font-size: 13px; color: var(--gris); overflow-wrap: anywhere; }
+.qr-texte { display: flex; flex-direction: column; gap: 0; }
+.qr-texte p { font-family: var(--police-pixel); font-size: var(--t-16); line-height: var(--l-16); color: var(--clair); }
+.qr-texte .adresse { font-family: var(--police-texte); font-size: var(--t-12); line-height: var(--l-12); color: var(--gris-sombre); overflow-wrap: anywhere; }
 
 /* ----- Les compliments qui défilent ----- */
 .cote-compliments {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 16px;
-  padding: 36px 32px 28px 8px;
+  gap: var(--e-3);
+  padding: var(--e-6) var(--e-6) var(--e-4) var(--e-1);
 }
-/* « L'IA a dit » : la voix de l'IA, en pixels violets */
-.etiquette { font-family: var(--police-pixel); font-size: 18px; font-weight: 500; color: var(--accent); }
+/* « L'IA a dit » : la voix de l'IA, en pixels violets, à la hauteur du logo */
+.etiquette { font-family: var(--police-pixel); font-size: var(--t-24); line-height: var(--l-24); font-weight: 500; color: var(--accent); }
 
 .defile {
   list-style: none;
   padding: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
   /* les compliments s'effacent doucement en bas */
   -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
   mask-image: linear-gradient(to bottom, #000 70%, transparent);
 }
-.defile li {
-  padding: 14px 0 14px 14px;
-  border-left: 3px solid transparent;
-  transition: border-color 2.5s ease;
+.defile li { position: relative; padding-left: var(--e-3); display: flex; flex-direction: column; gap: var(--e-1); }
+/* Un pixel devant chaque compliment : il s'allume en violet quand le compliment arrive */
+.defile li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: var(--e-1);
+  width: var(--e-1);
+  height: var(--e-1);
+  background: var(--gris-sombre);
+  transition: background-color 2.5s ease;
 }
-.defile li .texte { font-size: 20px; line-height: 1.35; }
-.defile li .qui { margin-top: 4px; font-size: 13px; color: var(--gris); }
+.defile li .texte { font-size: var(--t-24); line-height: var(--l-24); letter-spacing: -0.01em; }
+.defile li .qui { font-size: var(--t-12); line-height: var(--l-12); color: var(--gris-sombre); }
 
-/* Le compliment qui arrive : il glisse en haut de la liste, et son trait s'allume un instant */
-.defile li.arrive { animation: arriver 0.9s ease both; border-left-color: var(--accent); }
-.defile li.eteint { border-left-color: transparent; }
+/* Le compliment qui arrive : il glisse en haut de la liste, et son pixel s'allume un instant */
+.defile li.arrive { animation: arriver 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.defile li.arrive::before { background: var(--accent); }
+.defile li.eteint::before { background: var(--gris-sombre); }
 @keyframes arriver {
-  from { opacity: 0; transform: translateY(-14px); }
+  from { opacity: 0; transform: translateY(calc(-1 * var(--e-2))); }
 }
 
-.compteur { font-family: var(--police-pixel); font-size: 15px; color: var(--gris); font-variant-numeric: tabular-nums; }
+.compteur { font-family: var(--police-pixel); font-size: var(--t-16); line-height: var(--l-16); color: var(--gris-clair); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
   .defile li.arrive { animation: none; }
-  .defile li { transition: none; }
+  .defile li::before { transition: none; }
 }
 
 /* Écran étroit : les compliments passent sous la toile */
 @media (max-width: 899px) {
   body { overflow: auto; }
   .ecran { grid-template-columns: 1fr; grid-template-rows: 70vh auto; height: auto; }
-  .cote-toile { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .cote-toile { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; padding: var(--e-3); }
   .cadre-toile { grid-column: 1; grid-row: 2; }
   .qr { grid-column: 1; grid-row: 3; flex-direction: row; align-items: center; }
-  .cote-compliments { padding: 8px 40px 28px; }
+  .cote-compliments { padding: var(--e-1) var(--e-3) var(--e-4); }
   .defile { max-height: 60vh; }
 }
