@@ -1,14 +1,15 @@
 "use strict";
 
 /*
-  Tout est beau : prototype
-  -------------------------
-  À gauche : l'écran public de l'abribus, avec la toile commune.
-  À droite : le téléphone d'un passant, qui dessine avec un nombre limité de pixels.
+  Tout est beau
+  -------------
+  Sur téléphone : toute l'expérience du passant, en plein écran.
+  Sur grand écran (1000 px et plus) : le panneau de l'abribus à gauche
+  (toile commune + QR code), l'expérience à droite.
 
-  L'« IA » de ce prototype est simulée : elle compose ses compliments à partir de
-  phrases préécrites, choisies selon le dessin (couleur, position, nombre de pixels,
-  dessin d'un autre recouvert). Elle trouve toujours tout beau.
+  Le passant dessine avec un nombre limité de pixels. Une IA commente son dessin,
+  le trouve toujours beau, et lui offre des pixels pour qu'il reste. À la fin,
+  elle révèle qu'elle flatte tout le monde.
 */
 
 /* ========== 1. Réglages ========== */
@@ -16,7 +17,9 @@
 const TAILLE = 32;            // la toile fait 32 x 32 cases
 const PIXELS_DEPART = 20;     // pixels donnés à chaque passant
 const OFFRES = [10, 5, 3];    // pixels « offerts » par l'IA pour retenir le passant
-const CLE_STOCKAGE = "tout-est-beau-v1";
+const ZOOM = 12;              // au doigt, on dessine sur une zone agrandie de 12 x 12 cases
+const TAILLE_MIN_DOIGT = 22;  // en dessous de 22 px par case, on zoome avant de dessiner au doigt
+const CLE_STOCKAGE = "tout-est-beau-v2";
 const FOND_TOILE = "#fbf9f4";
 
 // Toutes ces couleurs sont des noms masculins (« ce rouge », « du bleu »).
@@ -43,7 +46,7 @@ const TEXTES_OFFRES = [
 // survive à un rechargement de la page.
 let etat = charger();
 
-// Le passant en train d'utiliser le téléphone (null avant « Commencer »).
+// Le passant en train d'utiliser la page (null avant « Commencer »).
 let session = null;
 
 function etatVide() {
@@ -51,7 +54,7 @@ function etatVide() {
     couleurs: new Array(TAILLE * TAILLE).fill(-1), // -1 = case vide
     auteurs: new Array(TAILLE * TAILLE).fill(0),   // numéro du passant qui a posé le pixel
     passants: [],                                  // { id, compliments: [] }
-    dernier: null,                                 // dernier compliment affiché sur l'écran public
+    dernier: null,                                 // dernier compliment affiché sur le panneau
     prochainId: 1,
   };
 }
@@ -131,29 +134,39 @@ function semer(e) {
 
 /* ========== 3. Dessin des toiles ========== */
 
-const toilePublique = document.getElementById("toile-publique");
-const toileTel = document.getElementById("toile-tel");
+const el = (id) => document.getElementById(id);
+const toilePublique = el("toile-publique");
+const toileTel = el("toile-tel");
 
-function dessinerToile(canvas, avecGrille) {
+// Zone agrandie sur la toile du téléphone : null = toute la toile,
+// sinon { x0, y0 } = coin en haut à gauche de la zone de ZOOM x ZOOM cases.
+let fenetre = null;
+
+// Dessine une partie de la toile (ou toute la toile) dans un canvas.
+function dessinerToile(canvas, { x0 = 0, y0 = 0, n = TAILLE, grille = false } = {}) {
   const ctx = canvas.getContext("2d");
-  const t = canvas.width / TAILLE;
+  const t = canvas.width / n;   // taille d'une case en pixels du canvas
 
   ctx.fillStyle = FOND_TOILE;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  for (let i = 0; i < etat.couleurs.length; i++) {
-    const c = etat.couleurs[i];
-    if (c < 0) continue;
-    ctx.fillStyle = COULEURS[c].hex;
-    ctx.fillRect((i % TAILLE) * t, Math.floor(i / TAILLE) * t, Math.ceil(t), Math.ceil(t));
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const c = etat.couleurs[(y0 + y) * TAILLE + (x0 + x)];
+      if (c < 0) continue;
+      // Bords arrondis à l'entier pour éviter les fines lignes entre les cases
+      const gx = Math.round(x * t), gy = Math.round(y * t);
+      ctx.fillStyle = COULEURS[c].hex;
+      ctx.fillRect(gx, gy, Math.round((x + 1) * t) - gx, Math.round((y + 1) * t) - gy);
+    }
   }
 
-  // Grille légère sur le téléphone, pour voir où on pose ses pixels
-  if (avecGrille) {
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.07)";
-    ctx.lineWidth = 2;   // le canvas est deux fois plus grand qu'à l'écran : 2 = 1 pixel affiché
+  // Grille légère, pour voir où on pose ses pixels
+  if (grille) {
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.08)";
+    ctx.lineWidth = Math.max(1, canvas.width / 400);
     ctx.beginPath();
-    for (let k = 1; k < TAILLE; k++) {
+    for (let k = 1; k < n; k++) {
       const p = Math.round(k * t);
       ctx.moveTo(p, 0); ctx.lineTo(p, canvas.height);
       ctx.moveTo(0, p); ctx.lineTo(canvas.width, p);
@@ -162,35 +175,7 @@ function dessinerToile(canvas, avecGrille) {
   }
 }
 
-// Faux QR code : un motif fixe avec les trois carrés des coins
-function dessinerQR() {
-  const canvas = document.getElementById("qr");
-  const ctx = canvas.getContext("2d");
-  const n = 21;
-  const m = canvas.width / n;
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#161616";
-
-  let graine = 7;
-  const aleatoire = () => { graine = (graine * 9301 + 49297) % 233280; return graine / 233280; };
-  const dansCoin = (x, y) => (x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12);
-
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      if (!dansCoin(x, y) && aleatoire() > 0.5) ctx.fillRect(x * m, y * m, m, m);
-    }
-  }
-  for (const [cx, cy] of [[0, 0], [14, 0], [0, 14]]) {
-    ctx.fillRect(cx * m, cy * m, 7 * m, 7 * m);
-    ctx.fillStyle = "#fff";
-    ctx.fillRect((cx + 1) * m, (cy + 1) * m, 5 * m, 5 * m);
-    ctx.fillStyle = "#161616";
-    ctx.fillRect((cx + 2) * m, (cy + 2) * m, 3 * m, 3 * m);
-  }
-}
-
-/* ========== 4. L'« IA » flatteuse ========== */
+/* ========== 4. Analyse du dessin et compliments préécrits ========== */
 
 const hasard = (liste) => liste[Math.floor(Math.random() * liste.length)];
 const commenceParVoyelle = (mot) => /^[aeiouyéè]/i.test(mot);
@@ -198,30 +183,37 @@ const ce = (nom) => (commenceParVoyelle(nom) ? "cet " : "ce ") + nom;
 const du = (nom) => (commenceParVoyelle(nom) ? "de l'" : "du ") + nom;
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// Regarde les pixels posés depuis le dernier commentaire
-function analyser(tour) {
+// Décrit une position sur la toile avec des mots
+function decrireZone(cx, cy) {
+  const dx = cx - (TAILLE - 1) / 2;
+  const dy = cy - (TAILLE - 1) / 2;
+  if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return "en plein centre";
+  if (Math.abs(dy) >= Math.abs(dx)) return dy < 0 ? "en haut de la toile" : "en bas de la toile";
+  return dx < 0 ? "sur le côté gauche" : "sur le côté droit";
+}
+
+// Regarde une liste de pixels posés : { x, y, couleur, recouvre }
+function analyser(pixels) {
   const parCouleur = {};
   let sx = 0, sy = 0, recouverts = 0;
-  for (const p of tour) {
+  let xmin = TAILLE, xmax = -1, ymin = TAILLE, ymax = -1;
+  for (const p of pixels) {
     parCouleur[p.couleur] = (parCouleur[p.couleur] || 0) + 1;
     sx += p.x;
     sy += p.y;
+    xmin = Math.min(xmin, p.x); xmax = Math.max(xmax, p.x);
+    ymin = Math.min(ymin, p.y); ymax = Math.max(ymax, p.y);
     if (p.recouvre) recouverts++;
   }
-  const dominante = Number(Object.keys(parCouleur).sort((a, b) => parCouleur[b] - parCouleur[a])[0]);
-
-  const dx = sx / tour.length - (TAILLE - 1) / 2;
-  const dy = sy / tour.length - (TAILLE - 1) / 2;
-  let zone;
-  if (Math.abs(dx) < 6 && Math.abs(dy) < 6) zone = "en plein centre";
-  else if (Math.abs(dy) >= Math.abs(dx)) zone = dy < 0 ? "en haut de la toile" : "en bas de la toile";
-  else zone = dx < 0 ? "sur le côté gauche" : "sur le côté droit";
+  const ordre = Object.keys(parCouleur).sort((a, b) => parCouleur[b] - parCouleur[a]);
 
   return {
-    nb: tour.length,
-    couleur: COULEURS[dominante].nom,
-    nbCouleurs: Object.keys(parCouleur).length,
-    zone,
+    nb: pixels.length,
+    couleur: COULEURS[Number(ordre[0])].nom,
+    couleurs: ordre.map((c) => COULEURS[Number(c)].nom),
+    nbCouleurs: ordre.length,
+    zone: decrireZone(sx / pixels.length, sy / pixels.length),
+    cadre: { xmin, xmax, ymin, ymax },
     recouverts,
   };
 }
@@ -257,13 +249,25 @@ function composerCompliment(a) {
   return ouverture + " " + phrases.join(" ");
 }
 
-/* ========== 5. Interface du téléphone ========== */
+// Obtient le commentaire de l'IA sur les pixels posés pendant ce tour.
+// Renvoie { commentaire, inapproprie }.
+async function obtenirCommentaire(tour) {
+  // Petite attente pour imiter le temps de réponse d'une IA
+  await attendre(1400);
+  return { commentaire: composerCompliment(analyser(tour)), inapproprie: false };
+}
 
-const el = (id) => document.getElementById(id);
+const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ========== 5. Interface ========== */
 
 function afficherVue(nom) {
   document.querySelectorAll(".vue").forEach((v) => v.classList.remove("active"));
   el("vue-" + nom).classList.add("active");
+  // La révélation et la fin sont sur fond sombre : le ton change
+  document.querySelector(".experience").classList.toggle("sombre", nom === "revelation" || nom === "fin");
+  window.scrollTo(0, 0);
+  document.querySelector(".experience").scrollTop = 0;
 }
 
 // Palette de couleurs
@@ -290,9 +294,16 @@ function majPalette() {
   });
 }
 
+// Faut-il zoomer avant de dessiner ? Oui au doigt, quand les cases sont trop petites.
+function casesTropPetites() {
+  return toileTel.getBoundingClientRect().width / TAILLE < TAILLE_MIN_DOIGT;
+}
+const ecranTactile = window.matchMedia("(pointer: coarse)").matches;
+
 function rafraichir() {
-  dessinerToile(toilePublique, false);
-  dessinerToile(toileTel, true);
+  dessinerToile(toilePublique);
+  if (fenetre) dessinerToile(toileTel, { x0: fenetre.x0, y0: fenetre.y0, n: ZOOM, grille: true });
+  else dessinerToile(toileTel, { grille: true });
 
   if (etat.dernier) {
     el("dernier-commentaire").textContent = etat.dernier.texte;
@@ -304,6 +315,15 @@ function rafraichir() {
     el("numero-passant").textContent = "Passant n°" + session.id;
     el("montrer").disabled = !session.peutDessiner || session.tour.length === 0;
     toileTel.classList.toggle("verrouillee", !session.peutDessiner);
+    el("dezoomer").hidden = !fenetre;
+
+    let aide = "";
+    if (session.peutDessiner) {
+      if (fenetre) aide = "Touche ou glisse le doigt pour colorier.";
+      else if (ecranTactile && casesTropPetites()) aide = "Touche l'endroit où tu veux dessiner pour zoomer.";
+      else aide = "Clique ou glisse pour colorier des cases.";
+    }
+    el("aide").textContent = aide;
   }
 }
 
@@ -314,6 +334,8 @@ function nouveauPassant() {
     budget: PIXELS_DEPART,
     couleur: 2,               // rouge par défaut
     tour: [],                 // pixels posés depuis le dernier commentaire
+    pixels: [],               // tous les pixels posés par ce passant
+    avant: {},                // ce qu'il y avait sous chaque pixel posé (pour pouvoir l'effacer)
     offre: 0,                 // prochaine offre de pixels à proposer
     offresProposees: 0,
     offresAcceptees: 0,
@@ -322,34 +344,55 @@ function nouveauPassant() {
   };
   etat.passants.push({ id: session.id, compliments: [] });
   sauver();
+  fenetre = null;
   el("zone-ia").hidden = true;
+  el("outils").hidden = false;
   majPalette();
-  rafraichir();
   afficherVue("dessin");
+  rafraichir();
 }
 
-/* ----- Poser des pixels (clic, ou glisser le doigt) ----- */
+/* ----- Poser des pixels (toucher, cliquer, ou glisser) ----- */
 
 let enTrainDePeindre = false;
 let derniereCase = -1;
 
+// Case de la toile sous le doigt ou la souris, en tenant compte du zoom
+function caseSous(ev) {
+  const r = toileTel.getBoundingClientRect();
+  const n = fenetre ? ZOOM : TAILLE;
+  const x = Math.floor(((ev.clientX - r.left) / r.width) * n);
+  const y = Math.floor(((ev.clientY - r.top) / r.height) * n);
+  if (x < 0 || y < 0 || x >= n || y >= n) return null;
+  return fenetre ? { x: fenetre.x0 + x, y: fenetre.y0 + y } : { x, y };
+}
+
+// Zoome sur une zone de ZOOM x ZOOM cases centrée sur la case touchée
+function zoomerSur(c) {
+  const borne = (v) => Math.max(0, Math.min(TAILLE - ZOOM, v));
+  fenetre = { x0: borne(c.x - ZOOM / 2), y0: borne(c.y - ZOOM / 2) };
+  rafraichir();
+}
+
 function poserPixel(ev) {
   if (!session || !session.peutDessiner || session.budget <= 0) return;
 
-  const r = toileTel.getBoundingClientRect();
-  const x = Math.floor(((ev.clientX - r.left) / r.width) * TAILLE);
-  const y = Math.floor(((ev.clientY - r.top) / r.height) * TAILLE);
-  if (x < 0 || y < 0 || x >= TAILLE || y >= TAILLE) return;
-
-  const i = y * TAILLE + x;
+  const c = caseSous(ev);
+  if (!c) return;
+  const i = c.y * TAILLE + c.x;
   if (i === derniereCase) return;
   derniereCase = i;
 
   // Rien ne change si la case a déjà cette couleur et ce propriétaire : on ne gâche pas de pixel
   if (etat.couleurs[i] === session.couleur && etat.auteurs[i] === session.id) return;
 
+  // On retient ce qu'il y avait avant, la première fois qu'on touche cette case
+  if (!(i in session.avant)) session.avant[i] = { couleur: etat.couleurs[i], auteur: etat.auteurs[i] };
+
   const recouvre = etat.couleurs[i] >= 0 && etat.auteurs[i] !== 0 && etat.auteurs[i] !== session.id;
-  session.tour.push({ x, y, couleur: session.couleur, recouvre });
+  const pixel = { x: c.x, y: c.y, couleur: session.couleur, recouvre };
+  session.tour.push(pixel);
+  session.pixels.push(pixel);
   if (recouvre) session.aRecouvert = true;
 
   etat.couleurs[i] = session.couleur;
@@ -367,6 +410,15 @@ function poserPixel(ev) {
 }
 
 toileTel.addEventListener("pointerdown", (ev) => {
+  if (!session || !session.peutDessiner) return;
+
+  // Au doigt, sur un petit écran : le premier toucher sert à zoomer
+  if (!fenetre && ev.pointerType !== "mouse" && casesTropPetites()) {
+    const c = caseSous(ev);
+    if (c) zoomerSur(c);
+    return;
+  }
+
   enTrainDePeindre = true;
   derniereCase = -1;
   toileTel.setPointerCapture(ev.pointerId);
@@ -376,11 +428,27 @@ toileTel.addEventListener("pointermove", (ev) => { if (enTrainDePeindre) poserPi
 toileTel.addEventListener("pointerup", () => { enTrainDePeindre = false; });
 toileTel.addEventListener("pointercancel", () => { enTrainDePeindre = false; });
 
+el("dezoomer").addEventListener("click", () => { fenetre = null; rafraichir(); });
+
 /* ----- L'IA commente, puis essaie de retenir le passant ----- */
 
-function montrerALIA() {
-  if (!session || session.tour.length === 0) return;
+// Efface tous les pixels du passant et remet ce qu'il y avait dessous
+function effacerPassant() {
+  for (const [i, avant] of Object.entries(session.avant)) {
+    etat.couleurs[i] = avant.couleur;
+    etat.auteurs[i] = avant.auteur;
+  }
+  session.avant = {};
+  session.pixels = [];
+  sauver();
+}
+
+async function montrerALIA() {
+  if (!session || session.tour.length === 0 || session.attendIA) return;
   session.peutDessiner = false;
+  session.attendIA = true;
+  fenetre = null;              // on montre toute la toile pendant que l'IA parle
+  el("outils").hidden = true;
   rafraichir();
 
   const zone = el("zone-ia");
@@ -389,37 +457,48 @@ function montrerALIA() {
   el("offre-ia").hidden = true;
   el("choix-ia").hidden = true;
   el("ecouter").hidden = true;
-  bulle.textContent = "Je regarde ton dessin";
+  bulle.textContent = "L'IA regarde ton dessin";
   bulle.classList.add("attente");
+  zone.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
-  // Petite attente pour imiter le temps de réponse d'une IA
-  setTimeout(() => {
-    const texte = composerCompliment(analyser(session.tour));
-    session.tour = [];
+  const reponse = await obtenirCommentaire(session.tour);
+  session.attendIA = false;
+  session.tour = [];
+  bulle.classList.remove("attente");
 
-    const passant = etat.passants.find((p) => p.id === session.id);
-    passant.compliments.push(texte);
-    etat.dernier = { id: session.id, texte };   // affiché aussi sur l'écran public
-    sauver();
-
-    bulle.classList.remove("attente");
-    bulle.textContent = texte;
-
-    if (session.offre < OFFRES.length) {
-      // Il reste une offre : l'IA propose des pixels en plus
-      el("offre-ia").textContent = TEXTES_OFFRES[session.offre](OFFRES[session.offre]);
-      el("offre-ia").hidden = false;
-      el("choix-ia").hidden = false;
-      session.offresProposees++;
-    } else {
-      // Plus d'offre : on passe à la révélation
-      el("offre-ia").textContent = "Ton dessin est terminé. Avant que tu partes, j'ai quelque chose à te dire.";
-      el("offre-ia").hidden = false;
-      el("ecouter").hidden = false;
-    }
+  // Contenu jugé inapproprié : on efface le dessin et on s'arrête là
+  if (reponse.inapproprie) {
+    effacerPassant();
+    bulle.textContent = reponse.commentaire;
+    el("offre-ia").textContent = "Ton dessin a été retiré de la toile.";
+    el("offre-ia").hidden = false;
+    el("ecouter").hidden = false;
     rafraichir();
-    zone.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, 1400);
+    return;
+  }
+
+  const texte = reponse.commentaire;
+  const passant = etat.passants.find((p) => p.id === session.id);
+  passant.compliments.push(texte);
+  etat.dernier = { id: session.id, texte };   // affiché aussi sur le panneau de l'abribus
+  sauver();
+
+  bulle.textContent = texte;
+
+  if (session.offre < OFFRES.length) {
+    // Il reste une offre : l'IA propose des pixels en plus
+    el("offre-ia").textContent = TEXTES_OFFRES[session.offre](OFFRES[session.offre]);
+    el("offre-ia").hidden = false;
+    el("choix-ia").hidden = false;
+    session.offresProposees++;
+  } else {
+    // Plus d'offre : on passe à la révélation
+    el("offre-ia").textContent = "Ton dessin est terminé. Avant que tu partes, j'ai quelque chose à te dire.";
+    el("offre-ia").hidden = false;
+    el("ecouter").hidden = false;
+  }
+  rafraichir();
+  zone.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 el("montrer").addEventListener("click", montrerALIA);
@@ -430,6 +509,7 @@ el("oui").addEventListener("click", () => {
   session.offresAcceptees++;
   session.peutDessiner = true;
   el("zone-ia").hidden = true;
+  el("outils").hidden = false;
   rafraichir();
 });
 
@@ -455,7 +535,7 @@ function afficherRevelation() {
   const liste = el("rev-liste");
   liste.innerHTML = "";
   const toi = avecCompliment.find((p) => p.id === session.id);
-  const autres = avecCompliment.filter((p) => p.id !== session.id).reverse().slice(0, 5);
+  const autres = avecCompliment.filter((p) => p.id !== session.id).reverse().slice(0, 4);
   for (const p of [toi, ...autres]) {
     if (!p) continue;
     const li = document.createElement("li");
@@ -468,17 +548,17 @@ function afficherRevelation() {
   }
 
   const details = [];
-  if (session.aRecouvert) details.push("Quand tu as recouvert le dessin de quelqu'un, je t'ai aussi dit bravo.");
+  if (session.aRecouvert) details.push("Quand tu as recouvert le dessin de quelqu'un, je t'ai dit bravo.");
   if (session.offresProposees > 0) {
-    let phrase = `Je t'ai proposé des pixels en plus ${session.offresProposees} fois`;
-    phrase += session.offresAcceptees > 0 ? `, et tu as accepté ${session.offresAcceptees} fois.` : ".";
+    const fois = (n) => (n === 1 ? "1 fois" : `${n} fois`);
+    let phrase = `Je t'ai proposé des pixels en plus ${fois(session.offresProposees)}`;
+    phrase += session.offresAcceptees > 0 ? `, et tu as accepté ${fois(session.offresAcceptees)}.` : ".";
     details.push(phrase);
   }
   el("rev-details").textContent = details.join(" ");
   el("rev-details").hidden = details.length === 0;
 
   afficherVue("revelation");
-  el("vue-revelation").parentElement.scrollTop = 0;
 }
 
 /* ----- Fin et nouveau passant ----- */
@@ -487,6 +567,7 @@ el("commencer").addEventListener("click", nouveauPassant);
 
 el("fermer").addEventListener("click", () => {
   session = null;
+  dessinerToile(el("toile-fin"));
   afficherVue("fin");
 });
 
@@ -498,12 +579,15 @@ el("reinitialiser").addEventListener("click", () => {
   semer(etat);
   sauver();
   session = null;
+  fenetre = null;
   afficherVue("accueil");
   rafraichir();
 });
 
+// Si la largeur change (rotation du téléphone), l'aide peut changer
+window.addEventListener("resize", rafraichir);
+
 /* ========== 6. Démarrage ========== */
 
 construirePalette();
-dessinerQR();
 rafraichir();

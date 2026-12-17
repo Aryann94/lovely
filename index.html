@@ -2,27 +2,28 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#efebe3">
   <title>Tout est beau</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main class="scene">
 
-  <!-- ===== ÉCRAN PUBLIC (l'abribus) ===== -->
-  <section class="ecran" aria-label="Écran public de l'abribus">
+  <!-- ===== PANNEAU DE L'ABRIBUS (visible seulement sur grand écran) ===== -->
+  <section class="ecran" aria-label="Écran de l'abribus">
     <header class="ecran-entete">
       <h1>Tout est beau</h1>
       <p>Scanne le code, dessine quelque chose, et l'IA te dira ce qu'elle en pense.</p>
     </header>
 
     <div class="ecran-corps">
-      <canvas id="toile-publique" width="640" height="640" aria-label="Toile commune"></canvas>
+      <canvas id="toile-publique" width="768" height="768" aria-label="Toile commune"></canvas>
 
       <aside class="ecran-cote">
         <div class="qr">
-          <canvas id="qr" width="168" height="168" aria-hidden="true"></canvas>
-          <span>QR code (maquette)</span>
+          <div id="qr" class="qr-image" aria-label="QR code vers cette page"></div>
+          <span>Scanne pour dessiner</span>
         </div>
         <div class="dernier">
           <span class="etiquette">L'IA vient de dire</span>
@@ -33,67 +34,74 @@
     </div>
 
     <footer class="ecran-pied">
-      <span>Prototype : les commentaires sont des phrases préécrites, aucune IA n'est encore connectée.</span>
+      <span>Atelier Paris 8 : prototype</span>
       <button id="reinitialiser" class="lien" type="button">Réinitialiser la toile</button>
     </footer>
   </section>
 
-  <!-- ===== TÉLÉPHONE DU PASSANT ===== -->
-  <section class="telephone" aria-label="Téléphone d'un passant">
-    <div class="telephone-cadre">
-      <div class="telephone-ecran">
+  <!-- ===== EXPÉRIENCE DU PASSANT (tout l'écran sur téléphone) ===== -->
+  <section class="experience" aria-label="Ton expérience">
 
-        <!-- 1. Accueil, juste après avoir scanné le QR code -->
-        <div class="vue active" id="vue-accueil">
-          <p class="petit">Tu viens de scanner l'écran de l'abribus.</p>
-          <h2>Tout est beau</h2>
-          <p>Tu as <strong>20 pixels</strong> pour dessiner sur la toile commune. Une IA regardera ton dessin.</p>
-          <button id="commencer" class="btn" type="button">Commencer</button>
+    <!-- 1. Accueil, juste après avoir scanné le QR code -->
+    <div class="vue active" id="vue-accueil">
+      <div class="accueil-texte">
+        <h2>Tout est beau</h2>
+        <p>Tu as <strong>20 pixels</strong> pour dessiner sur la toile commune de l'abribus.</p>
+        <p>Une IA regardera ton dessin.</p>
+      </div>
+      <button id="commencer" class="btn" type="button">Commencer</button>
+    </div>
+
+    <!-- 2. Dessin, puis commentaires de l'IA -->
+    <div class="vue" id="vue-dessin">
+      <div class="barre">
+        <span id="numero-passant"></span>
+        <span><strong id="budget">20</strong> pixels</span>
+      </div>
+
+      <canvas id="toile-tel" width="768" height="768" aria-label="Toile : touche une case pour la colorier"></canvas>
+      <div class="sous-toile">
+        <p class="aide" id="aide"></p>
+        <button id="dezoomer" class="btn-petit" type="button" hidden>Toute la toile</button>
+      </div>
+
+      <!-- Outils de dessin -->
+      <div class="outils" id="outils">
+        <div class="palette" id="palette" role="radiogroup" aria-label="Couleurs"></div>
+        <button id="montrer" class="btn" type="button" disabled>Montrer mon dessin à l'IA</button>
+      </div>
+
+      <!-- Réponse de l'IA -->
+      <div class="zone-ia" id="zone-ia" hidden aria-live="polite">
+        <span class="etiquette">L'IA</span>
+        <p class="bulle" id="bulle-ia"></p>
+        <p class="offre" id="offre-ia" hidden></p>
+        <div class="choix" id="choix-ia" hidden>
+          <button id="oui" class="btn" type="button">Oui, je continue</button>
+          <button id="non" class="btn secondaire" type="button">Non, j'ai fini</button>
         </div>
-
-        <!-- 2. Dessin -->
-        <div class="vue" id="vue-dessin">
-          <div class="barre">
-            <span id="numero-passant"></span>
-            <span><strong id="budget">20</strong> pixels</span>
-          </div>
-          <canvas id="toile-tel" width="576" height="576" aria-label="Toile, touche une case pour la colorier"></canvas>
-          <div class="palette" id="palette" role="radiogroup" aria-label="Couleurs"></div>
-          <button id="montrer" class="btn" type="button" disabled>Montrer mon dessin à l'IA</button>
-
-          <div class="zone-ia" id="zone-ia" hidden>
-            <span class="etiquette">L'IA</span>
-            <p class="bulle" id="bulle-ia"></p>
-            <p class="offre" id="offre-ia" hidden></p>
-            <div class="choix" id="choix-ia" hidden>
-              <button id="oui" class="btn" type="button">Oui, je continue</button>
-              <button id="non" class="btn secondaire" type="button">Non, j'ai fini</button>
-            </div>
-            <button id="ecouter" class="btn" type="button" hidden>Écouter</button>
-          </div>
-        </div>
-
-        <!-- 3. Révélation -->
-        <div class="vue" id="vue-revelation">
-          <span class="etiquette">L'IA</span>
-          <h2>Je dois te dire quelque chose.</h2>
-          <p id="rev-total"></p>
-          <ul class="liste-compliments" id="rev-liste"></ul>
-          <p id="rev-details"></p>
-          <p>Mon rôle était de te faire plaisir, parce qu'une personne flattée reste plus longtemps et revient plus souvent.</p>
-          <p class="fin-phrase">Ton dessin reste sur la toile. Toi, tu peux partir.</p>
-          <button id="fermer" class="btn" type="button">Fermer</button>
-        </div>
-
-        <!-- 4. Fin -->
-        <div class="vue" id="vue-fin">
-          <h2>C'est fini.</h2>
-          <p>Bonne journée.</p>
-          <button id="nouveau" class="btn secondaire" type="button">Simuler un nouveau passant</button>
-        </div>
-
+        <button id="ecouter" class="btn" type="button" hidden>Écouter</button>
       </div>
     </div>
+
+    <!-- 3. Révélation -->
+    <div class="vue" id="vue-revelation">
+      <span class="etiquette">L'IA</span>
+      <h2>Je dois te dire quelque chose.</h2>
+      <p id="rev-total"></p>
+      <ul class="liste-compliments" id="rev-liste"></ul>
+      <p id="rev-details"></p>
+      <p>Je flatte pour que tu restes plus longtemps. Une personne flattée dessine plus, revient plus souvent, et ne se demande pas ce que je fais.</p>
+      <button id="fermer" class="btn" type="button">J'ai compris</button>
+    </div>
+
+    <!-- 4. Fin -->
+    <div class="vue" id="vue-fin">
+      <canvas id="toile-fin" width="512" height="512" aria-label="La toile commune avec ton dessin"></canvas>
+      <p class="fin-phrase">Ton dessin reste sur la toile.<br>Toi, tu peux partir.</p>
+      <button id="nouveau" class="lien" type="button">Recommencer</button>
+    </div>
+
   </section>
 
 </main>
