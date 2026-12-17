@@ -1,0 +1,104 @@
+/* ===== L'écran de l'abribus : à partager en visio ===== */
+:root {
+  --encre: #161616;
+  --clair: #f4f1ea;
+  --accent: #e4572e;
+  --gris-clair: #bdb7ab;
+  --gris: #8f897d;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body { height: 100%; }
+body {
+  background: var(--encre);
+  color: var(--clair);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.4;
+  overflow: hidden;
+}
+
+.ecran {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 440px);
+  grid-template-rows: minmax(0, 1fr);   /* tout tient dans la hauteur de l'écran */
+  height: 100dvh;
+}
+.ecran > * { min-height: 0; }
+
+/* ----- La toile, en grand ----- */
+/* Deux colonnes : le QR code dans une colonne étroite à gauche, la toile à côté */
+.cote-toile {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 28px 24px 28px 40px;
+  gap: 16px 24px;
+}
+h1 { grid-column: 1 / -1; font-size: 36px; line-height: 1.1; letter-spacing: -0.01em; }
+.cadre-toile { position: relative; min-height: 0; grid-column: 2; grid-row: 2; }
+#toile { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* QR code petit, dans le coin en bas à gauche, l'adresse en clair dessous */
+.qr {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qr-image { width: 120px; height: 120px; padding: 8px; background: #fff; border-radius: 8px; }
+.qr-image canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.qr-texte p { font-size: 14px; color: var(--gris-clair); }
+.qr-texte .adresse { font-size: 13px; color: var(--gris); overflow-wrap: anywhere; }
+
+/* ----- Les compliments qui défilent ----- */
+.cote-compliments {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 36px 32px 28px 8px;
+}
+.etiquette { font-size: 15px; font-weight: 700; color: var(--accent); }
+
+.defile {
+  list-style: none;
+  padding: 0;
+  overflow: hidden;
+  /* les compliments s'effacent doucement en bas */
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.defile li {
+  padding: 14px 0 14px 14px;
+  border-left: 3px solid transparent;
+  transition: border-color 2.5s ease;
+}
+.defile li .texte { font-size: 20px; line-height: 1.35; }
+.defile li .qui { margin-top: 4px; font-size: 13px; color: var(--gris); }
+
+/* Le compliment qui arrive : il glisse en haut de la liste, et son trait s'allume un instant */
+.defile li.arrive { animation: arriver 0.9s ease both; border-left-color: var(--accent); }
+.defile li.eteint { border-left-color: transparent; }
+@keyframes arriver {
+  from { opacity: 0; transform: translateY(-14px); }
+}
+
+.compteur { font-size: 14px; color: var(--gris); font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .defile li.arrive { animation: none; }
+  .defile li { transition: none; }
+}
+
+/* Écran étroit : les compliments passent sous la toile */
+@media (max-width: 899px) {
+  body { overflow: auto; }
+  .ecran { grid-template-columns: 1fr; grid-template-rows: 70vh auto; height: auto; }
+  .cote-toile { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .cadre-toile { grid-column: 1; grid-row: 2; }
+  .qr { grid-column: 1; grid-row: 3; flex-direction: row; align-items: center; }
+  .cote-compliments { padding: 8px 40px 28px; }
+  .defile { max-height: 60vh; }
+}

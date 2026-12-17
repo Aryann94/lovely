@@ -4,9 +4,9 @@
   Tout est beau
   -------------
   Sur téléphone : toute l'expérience du passant, en plein écran.
-  Sur grand écran (1000 px et plus) : la toile commune en grand à gauche
-  (avec le QR code), l'expérience à droite. Comme sur r/place, on se déplace
-  et on zoome dans la toile.
+  Sur grand écran (1000 px et plus) : la toile commune en grand à gauche,
+  l'expérience à droite. Comme sur r/place, on se déplace et on zoome dans la toile.
+  L'écran de l'abribus (toile, QR code, compliments qui défilent) est une autre page : /ecran.
 
   Le passant dessine avec un nombre limité de pixels. Une IA commente son dessin,
   le trouve toujours beau, et lui offre des pixels pour qu'il reste.
@@ -90,7 +90,6 @@ function etatVide() {
     couleurs: new Array(TAILLE * TAILLE).fill(-1), // -1 = case vide
     auteurs: new Array(TAILLE * TAILLE).fill(0),   // numéro du passant qui a posé le pixel
     passants: [],                                  // { id, compliments: [] }
-    dernier: null,                                 // dernier compliment affiché sur le panneau
     prochainId: 1,
   };
 }
@@ -123,7 +122,6 @@ function semer(e) {
     e.passants.push({ id: m.id, compliments: [m.compliment] });
   }
   const plusRecent = MOTIFS[MOTIFS.length - 1];
-  e.dernier = { id: plusRecent.id, texte: plusRecent.compliment };
   e.prochainId = plusRecent.id + 1;
 }
 
@@ -163,9 +161,8 @@ function dessinerToile(canvas) {
 function zoneLibre() {
   const r = ecranToile.getBoundingClientRect();
   if (surOrdinateur()) {
-    // Le titre en haut, le QR code à droite
-    const droite = document.querySelector(".abribus").getBoundingClientRect().width + 64;
-    return { x: 40, y: 140, l: r.width - 40 - droite, h: r.height - 140 - 110 };
+    // Le titre en haut, les boutons de zoom en bas
+    return { x: 40, y: 140, l: r.width - 80, h: r.height - 140 - 110 };
   }
   // Téléphone : la barre du haut et le panneau du bas recouvrent la toile
   const haut = el("barre-haut").getBoundingClientRect().bottom - r.top + 10;
@@ -395,35 +392,6 @@ function placerBulle() {
   bulle.style.transform = `translate(${Math.round(gauche)}px, ${Math.round(haut)}px)`;
 }
 
-// QR code qui pointe vers l'adresse de cette page (bibliothèque qrcode-generator)
-function dessinerQR() {
-  const adresse = window.location.href.split("#")[0];
-  el("qr-adresse").textContent = adresse.replace(/^https?:\/\//, "").replace(/\/$/, "");
-
-  // Si la bibliothèque n'a pas pu se charger, on affiche seulement l'adresse
-  if (typeof qrcode !== "function") {
-    el("qr").hidden = true;
-    return;
-  }
-  const qr = qrcode(0, "M");   // 0 = taille automatique, M = correction d'erreurs moyenne
-  qr.addData(adresse);
-  qr.make();
-
-  const n = qr.getModuleCount();
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = n * 8;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#161616";
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      if (qr.isDark(y, x)) ctx.fillRect(x * 8, y * 8, 8, 8);
-    }
-  }
-  el("qr").replaceChildren(canvas);
-}
-
 /* ========== 4. Analyse du dessin et compliments préécrits ========== */
 
 const hasard = (liste) => liste[Math.floor(Math.random() * liste.length)];
@@ -608,7 +576,6 @@ async function synchroniser() {
     etat.couleurs[y * TAILLE + x] = c;
     etat.auteurs[y * TAILLE + x] = session ? session.id : 0;
   }
-  etat.dernier = donnees.dernier;
   montrerFermeture(donnees.ferme);
   rafraichir();
 }
@@ -626,7 +593,6 @@ async function demarrerPartage() {
     partage = true;
     etat.couleurs = donnees.couleurs;
     etat.auteurs = donnees.auteurs;
-    etat.dernier = donnees.dernier;
     montrerFermeture(donnees.ferme);
     el("reinitialiser").hidden = true;   // la toile commune ne se réinitialise pas depuis la page
     rafraichir();
@@ -721,12 +687,6 @@ function majPalette() {
 
 function rafraichir() {
   demanderDessin();
-
-  document.querySelector(".dernier").hidden = !etat.dernier;   // toile remise à zéro : pas encore de compliment
-  if (etat.dernier) {
-    el("dernier-commentaire").textContent = etat.dernier.texte;
-    el("dernier-auteur").textContent = "à passant n°" + etat.dernier.id;
-  }
 
   if (session) {
     el("budget").textContent = session.budget;
@@ -1048,7 +1008,6 @@ async function montrerALIA() {
   const texte = reponse.commentaire;
   session.compliments.push(texte);
   if (!complimentsConnus.has(session.id)) complimentsConnus.set(session.id, texte);   // le compliment de son dessin
-  etat.dernier = { id: session.id, texte };   // affiché aussi sur l'écran de l'abribus
   if (partage) {
     // Le compliment rejoint l'historique commun
     apiToile("POST", { action: "compliment", jeton: session.jeton, texte })
@@ -1151,7 +1110,6 @@ if (window.ResizeObserver) new ResizeObserver(surRedimensionnement).observe(expe
 /* ========== 8. Démarrage ========== */
 
 construirePalette();
-dessinerQR();
 cadrer();
 rafraichir();
 demarrerPartage();

@@ -136,8 +136,8 @@ body:not(.en-dessin) .coords { display: none; }
 
 button { -webkit-tap-highlight-color: transparent; }
 
-/* Le panneau de l'abribus et le pied de page n'apparaissent que sur grand écran */
-.abribus, .pied { display: none; }
+/* Le pied de page n'apparaît que sur grand écran */
+.pied { display: none; }
 
 /* ----- Le panneau de l'expérience : en bas de l'écran, au-dessus de la toile ----- */
 .experience {
@@ -268,42 +268,15 @@ button { -webkit-tap-highlight-color: transparent; }
   .scene { display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
   .zone-toile { position: relative; inset: auto; }
 
-  .barre-haut { top: 16px; left: 24px; right: 300px; }
+  .barre-haut { top: 16px; left: 24px; right: 24px; }
   /* Les panneaux flottants ont le fond de l'abribus : invisible au repos,
      mais le texte reste lisible quand on zoome et que la toile passe dessous */
-  .barre-haut .titre, .abribus, .pied { background: rgba(22, 22, 22, .92); border-radius: 14px; }
+  .barre-haut .titre, .pied { background: rgba(22, 22, 22, .92); border-radius: 14px; }
   .barre-haut .titre { padding: 12px 16px; color: #f4f1ea; }
   .barre-haut h1 { font-size: 40px; line-height: 1.1; }
   .sous-titre { display: block; margin-top: 4px; font-size: 17px; color: var(--gris-clair); }
   .coords { margin-top: 8px; }
 
-  /* QR code et dernier compliment, à droite de la toile */
-  .abribus {
-    display: flex;
-    flex-direction: column;
-    gap: 28px;
-    position: absolute;
-    top: 16px;
-    right: 20px;
-    width: 244px;
-    padding: 12px;
-    color: #f4f1ea;
-  }
-  .qr { display: flex; flex-direction: column; gap: 6px; }
-  .qr-image { width: 220px; aspect-ratio: 1; background: #fff; border-radius: 8px; padding: 12px; margin-bottom: 4px; }
-  .qr-image canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
-  .qr p { font-size: 15px; color: var(--gris-clair); }
-  .qr .qr-adresse { font-size: 13px; color: #8f897d; word-break: break-all; }
-  .dernier { display: flex; flex-direction: column; gap: 6px; }
-  #dernier-commentaire {
-    font-size: 19px;
-    line-height: 1.35;
-    display: -webkit-box;
-    -webkit-line-clamp: 7;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .auteur { font-size: 13px; color: #8f897d; }
 
   .zoom { top: auto; bottom: 56px; right: 32px; flex-direction: row; }
   /* Sur grand écran, rien ne cache la toile : le zoom reste toujours disponible */
@@ -340,10 +313,7 @@ button { -webkit-tap-highlight-color: transparent; }
 /* Ordinateur plus étroit : on resserre les colonnes */
 @media (min-width: 1000px) and (max-width: 1279px) {
   .scene { grid-template-columns: minmax(0, 1fr) 360px; }
-  .abribus { width: 194px; right: 12px; }
-  .qr-image { width: 170px; padding: 8px; }
-  #dernier-commentaire { font-size: 16px; -webkit-line-clamp: 9; }
-  .barre-haut { left: 28px; right: 220px; }
+  .barre-haut { left: 28px; right: 28px; }
   .barre-haut h1 { font-size: 32px; }
   .experience { padding: 28px 22px; }
 }

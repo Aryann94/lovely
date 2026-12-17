@@ -19,6 +19,7 @@ const CLE = {
   complimentes: P + "complimentes", // ensemble des passants qui ont reçu au moins un compliment
   dernier: P + "dernier",         // dernier compliment, affiché sur l'écran de l'abribus
   premiers: P + "premiers",       // hash : numéro de passant -> premier compliment reçu (celui de son dessin)
+  nombre: P + "nbcompliments",    // nombre de compliments faits depuis le début (pour l'écran de l'abribus)
   ferme: P + "ferme",             // si cette clé existe, les nouveaux passants ne peuvent pas commencer
   session: (jeton) => P + "session:" + jeton,
   avant: (jeton) => P + "avant:" + jeton, // ce qu'il y avait sous les pixels du passant
@@ -139,6 +140,7 @@ async function semer(redis, force = false) {
     ["RPUSH", CLE.compliments, ...MOTIFS.slice().reverse().map((m) => m.id + "|" + m.compliment)],
     ["SADD", CLE.complimentes, ...MOTIFS.map((m) => String(m.id))],
     ["HSET", CLE.premiers, ...MOTIFS.flatMap((m) => [String(m.id), m.compliment])],
+    ["SET", CLE.nombre, String(MOTIFS.length), "NX"],
     ["SET", CLE.dernier, plusRecent.id + "|" + plusRecent.compliment],
   ]);
 }

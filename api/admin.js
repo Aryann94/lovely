@@ -73,7 +73,7 @@ module.exports = async function handler(req, res) {
         // On efface aussi les sessions en cours : les numéros de passant repartent de 1
         const sessions = await toutesLesCles(redis, P + "session:*");
         const avants = await toutesLesCles(redis, P + "avant:*");
-        await redis([["DEL", CLE.toile, CLE.compteur, CLE.compliments, CLE.complimentes, CLE.dernier, CLE.premiers, CLE.semee, ...sessions, ...avants]]);
+        await redis([["DEL", CLE.toile, CLE.compteur, CLE.compliments, CLE.complimentes, CLE.dernier, CLE.premiers, CLE.nombre, CLE.semee, ...sessions, ...avants]]);
         if (corps.exemples) await semer(redis, true);
         else await redis([["SET", CLE.semee, "1"]]);   // « déjà semée » : la toile reste vide
         return res.status(200).json(await lireEtat(redis));
@@ -90,6 +90,7 @@ module.exports = async function handler(req, res) {
         if (typeof corps.entree !== "string" || !lireEntree(corps.entree)) return res.status(400).json({ erreur: "Compliment invalide" });
         const { id, texte } = lireEntree(corps.entree);
         const [n] = await redis([["EVAL", SCRIPT_SUPPRIMER_COMPLIMENT, "3", CLE.compliments, CLE.dernier, CLE.premiers, corps.entree, String(id), texte]]);
+        if (n > 0) await redis([["DECR", CLE.nombre]]);
         return res.status(200).json({ supprimes: n });
       }
 

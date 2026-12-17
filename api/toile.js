@@ -6,7 +6,7 @@
   ajoutées par l'intégration Vercel ; UPSTASH_REDIS_REST_URL / _TOKEN marchent aussi).
 
   GET  /api/toile                 -> la toile et le dernier compliment
-  GET  /api/toile?compliments=1   -> les derniers compliments
+  GET  /api/toile?compliments=1   -> les 20 derniers compliments et leur nombre total (pour /ecran)
   GET  /api/toile?dessin=12       -> le compliment fait au dessin du passant n°12
   POST /api/toile { action: ... } -> commencer, poser, accepter, effacer, compliment
 
@@ -80,7 +80,7 @@ return n`;
 
 // Enregistre un compliment, seulement si le passant a posé des pixels depuis le dernier.
 // Le premier compliment reste attaché à son dessin.
-// KEYS : session, compliments, complimentes, dernier, premiers. ARGV : texte
+// KEYS : session, compliments, complimentes, dernier, premiers, nombre. ARGV : texte
 const SCRIPT_COMPLIMENT = `
 local id = redis.call('HGET', KEYS[1], 'id')
 if not id then return -1 end
@@ -92,6 +92,7 @@ redis.call('LTRIM', KEYS[2], 0, 99)
 redis.call('SADD', KEYS[3], id)
 redis.call('SET', KEYS[4], entree)
 redis.call('HSETNX', KEYS[5], id, ARGV[1])
+redis.call('INCR', KEYS[6])
 return 1`;
 
 /* ---------- La fonction ---------- */
@@ -198,7 +199,7 @@ async function compliment(redis, session, texte, res) {
   if (typeof texte !== "string" || !texte.trim()) return res.status(400).json({ erreur: "Compliment vide" });
   const propre = texte.replace(/\s+/g, " ").trim().slice(0, LONGUEUR_MAX_COMPLIMENT);
   const [ok] = await redis([
-    ["EVAL", SCRIPT_COMPLIMENT, "5", CLE.session(session), CLE.compliments, CLE.complimentes, CLE.dernier, CLE.premiers, propre],
+    ["EVAL", SCRIPT_COMPLIMENT, "6", CLE.session(session), CLE.compliments, CLE.complimentes, CLE.dernier, CLE.premiers, CLE.nombre, propre],
   ]);
   if (ok < 0) return res.status(404).json({ erreur: "Session expirée" });
   return res.status(200).json({ enregistre: ok === 1 });
@@ -227,6 +228,9 @@ async function lireComplimentDuDessin(redis, valeur) {
 }
 
 async function lireCompliments(redis) {
-  const [liste, total] = await redis([["LRANGE", CLE.compliments, "0", "29"], ["SCARD", CLE.complimentes]]);
-  return { total, liste: liste.map(lireEntree).filter(Boolean) };
+  const [liste, total, nombre] = await redis([
+    ["LRANGE", CLE.compliments, "0", "19"], ["SCARD", CLE.complimentes], ["GET", CLE.nombre],
+  ]);
+  // total : passants complimentés ; nombre : compliments faits ; liste : les 20 derniers, le plus récent d'abord
+  return { total, nombre: Number(nombre) || 0, liste: liste.map(lireEntree).filter(Boolean) };
 }

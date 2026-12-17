@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161616">
+  <title>Tout est beau : l'écran de l'abribus</title>
+  <link rel="stylesheet" href="ecran.css">
+</head>
+<body>
+<main class="ecran">
+
+  <section class="cote-toile">
+    <h1>Tout est beau</h1>
+    <div class="cadre-toile" id="cadre-toile">
+      <canvas id="toile" role="img" aria-label="La toile commune, dessinée par les passants"></canvas>
+    </div>
+    <div class="qr">
+      <div class="qr-image" id="qr" role="img" aria-label="QR code vers la page pour dessiner"></div>
+      <div class="qr-texte">
+        <p id="qr-invitation">Scanne pour dessiner</p>
+        <p class="adresse" id="adresse"></p>
+      </div>
+    </div>
+  </section>
+
+  <aside class="cote-compliments" aria-label="Ce que l'IA a dit aux passants">
+    <p class="etiquette">L'IA a dit</p>
+    <ol class="defile" id="defile" aria-live="off"></ol>
+    <p class="compteur" id="compteur"></p>
+  </aside>
+
+</main>
+<!-- Petite bibliothèque pour fabriquer le QR code (version fixée, empreinte vérifiée) -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"
+        integrity="sha384-e9EFD6BGC90bkW9aDV5xbbBfzwN7G8YImHao2lfLVKV/hPB0E0go+H3I64h7oHtA"
+        crossorigin="anonymous"></script>
+<script src="ecran.js"></script>
+</body>
+</html>
