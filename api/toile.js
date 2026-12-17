@@ -5,7 +5,7 @@
   Elle est stockée dans Upstash Redis (variables KV_REST_API_URL et KV_REST_API_TOKEN,
   ajoutées par l'intégration Vercel ; UPSTASH_REDIS_REST_URL / _TOKEN marchent aussi).
 
-  GET  /api/toile                 -> la toile et le dernier compliment
+  GET  /api/toile                 -> la toile, le dernier compliment, et « moi » si cet appareil a déjà dessiné aujourd'hui
   GET  /api/toile?compliments=1   -> les 20 derniers compliments et leur nombre total (pour /ecran)
   GET  /api/toile?dessin=12       -> le compliment fait au dessin du passant n°12
   POST /api/toile { action: ... } -> commencer, poser, accepter, effacer, compliment
@@ -37,7 +37,7 @@ const LONGUEUR_MAX_COMPLIMENT = 300;
 // ARGV : jour, jeton de session, budget, durée de la session, durée de l'appareil, identifiant d'appareil
 const SCRIPT_COMMENCER = `
 if redis.call('HGET', KEYS[1], 'jour') == ARGV[1] then
-  return {-1, tonumber(redis.call('HGET', KEYS[1], 'passant') or '0')}
+  return {-1, tonumber(redis.call('HGET', KEYS[1], 'passant') or '0'), redis.call('HGET', KEYS[1], 'supprime') == '1' and 1 or 0}
 end
 local id = redis.call('INCR', KEYS[2])
 redis.call('HSET', KEYS[3], 'id', id, 'budget', ARGV[3], 'offre', 0, 'tour', 0, 'appareil', ARGV[6])
@@ -134,11 +134,11 @@ module.exports = async function handler(req, res) {
 
   try {
     if (req.method === "GET") {
-      assurerAppareil(req, res);   // à l'arrivée, le navigateur reçoit son identifiant d'appareil
+      const appareil = assurerAppareil(req, res);   // à l'arrivée, le navigateur reçoit son identifiant d'appareil
       await semer(redis);
       if (req.query && req.query.compliments) return res.status(200).json(await lireCompliments(redis));
       if (req.query && req.query.dessin) return res.status(200).json(await lireComplimentDuDessin(redis, req.query.dessin));
-      return res.status(200).json(await lireToile(redis));
+      return res.status(200).json(await lireToile(redis, appareil));
     }
 
     if (req.method !== "POST") return res.status(405).json({ erreur: "Méthode non autorisée" });
@@ -184,11 +184,13 @@ async function commencer(redis, req, res) {
   // Un dessin par appareil et par jour : c'est le serveur qui décide, pas la page
   const appareil = assurerAppareil(req, res);
   const session = crypto.randomUUID();
-  const [[id]] = await redis([[
+  const [[id, passant, supprime]] = await redis([[
     "EVAL", SCRIPT_COMMENCER, "3", CLE.appareil(appareil), CLE.compteur, CLE.session(session),
     jourParis(), session, String(PIXELS_DEPART), String(DUREE_SESSION), String(DUREE_APPAREIL), appareil,
   ]]);
-  if (id < 0) return res.status(409).json({ erreur: "Tu as déjà dessiné aujourd'hui", dejaDessine: true });
+  if (id < 0) {
+    return res.status(409).json({ erreur: "Tu as déjà dessiné aujourd'hui", dejaDessine: true, moi: { id: passant, supprime: supprime === 1 } });
+  }
   return res.status(200).json({ jeton: session, id, budget: PIXELS_DEPART });
 }
 
@@ -239,8 +241,10 @@ async function compliment(redis, session, texte, res) {
 
 /* ---------- Lecture ---------- */
 
-async function lireToile(redis) {
-  const [cases, dernier, ferme] = await redis([["HGETALL", CLE.toile], ["GET", CLE.dernier], ["EXISTS", CLE.ferme]]);
+async function lireToile(redis, appareil) {
+  const [cases, dernier, ferme, passage] = await redis([
+    ["HGETALL", CLE.toile], ["GET", CLE.dernier], ["EXISTS", CLE.ferme], ["HGETALL", CLE.appareil(appareil)],
+  ]);
   const couleurs = new Array(TAILLE * TAILLE).fill(-1);
   const auteurs = new Array(TAILLE * TAILLE).fill(0);
   for (let i = 0; i < cases.length; i += 2) {
@@ -248,7 +252,15 @@ async function lireToile(redis) {
     const [c, a] = String(cases[i + 1]).split(":").map(Number);
     if (n >= 0 && n < couleurs.length) { couleurs[n] = c; auteurs[n] = a; }
   }
-  return { couleurs, auteurs, dernier: lireEntree(dernier), ferme: ferme === 1 };
+  return { couleurs, auteurs, dernier: lireEntree(dernier), ferme: ferme === 1, moi: passageDuJour(passage) };
+}
+
+// Si cet appareil a déjà dessiné aujourd'hui : { id du passant, dessin supprimé ou non }. Sinon null.
+function passageDuJour(champs) {
+  const p = {};
+  for (let i = 0; i + 1 < (champs || []).length; i += 2) p[champs[i]] = champs[i + 1];
+  if (p.jour !== jourParis() || !p.passant) return null;
+  return { id: Number(p.passant), supprime: p.supprime === "1" };
 }
 
 // Le compliment attaché au dessin d'un passant (null si l'IA ne lui a encore rien dit)

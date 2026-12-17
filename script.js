@@ -577,6 +577,7 @@ async function apiToile(methode, donnees, parametres = "") {
   if (!reponse.ok) {
     const erreur = new Error("toile partagée : réponse " + reponse.status);
     erreur.statut = reponse.status;
+    erreur.donnees = await reponse.json().catch(() => null);
     throw erreur;
   }
   return reponse.json();
@@ -617,6 +618,8 @@ async function demarrerPartage() {
     montrerFermeture(donnees.ferme);
     el("reinitialiser").hidden = true;   // la toile commune ne se réinitialise pas depuis la page
     el("nouveau").hidden = true;         // un seul dessin par appareil et par jour
+    // Cet appareil a déjà dessiné aujourd'hui (même si on recharge la page) : pas de « Commencer »
+    if (donnees.moi && !session) montrerDeja(donnees.moi);
     rafraichir();
     setInterval(synchroniser, RAFRAICHISSEMENT);
   } catch (err) {
@@ -733,7 +736,7 @@ async function nouveauPassant() {
     } catch (err) {
       el("commencer").disabled = el("nouveau").disabled = false;
       if (err.statut === 409) {   // le serveur refuse : cet appareil a déjà dessiné aujourd'hui
-        montrerDeja();
+        montrerDeja(err.donnees && err.donnees.moi);
         return;
       }
       if (err.statut === 423) {   // l'équipe a fermé la toile : on peut regarder, pas dessiner
@@ -1090,9 +1093,7 @@ function laisserExplorer(merci) {
   el("choix-ia").hidden = true;
   if (merci) el("offre-ia").hidden = true;
   el("merci").hidden = !merci;
-  el("consigne").textContent = ecranTactile
-    ? "Touche les autres dessins pour lire ce que l'IA leur a dit."
-    : "Passe la souris sur les autres dessins pour lire ce que l'IA leur a dit.";
+  el("consigne").textContent = texteConsigne("les autres dessins");
   el("fin-ia").hidden = false;
   surbrillanceParDefaut = merci ? monId : null;   // un dessin retiré n'a plus rien à montrer
   rafraichir();
@@ -1114,9 +1115,23 @@ function terminer() {
 
 el("nouveau").addEventListener("click", nouveauPassant);
 
-// Cet appareil a déjà dessiné aujourd'hui (c'est le serveur qui le dit) : on ne propose plus de dessiner
-function montrerDeja() {
+// La consigne discrète : toucher (téléphone) ou survoler (souris) les dessins
+function texteConsigne(quoi) {
+  return (ecranTactile ? "Touche " : "Passe la souris sur ") + quoi + " pour lire ce que l'IA leur a dit.";
+}
+
+// Cet appareil a déjà dessiné aujourd'hui (c'est le serveur qui le dit) : on ne propose plus de dessiner.
+// La toile entière reste visible, son dessin en avant, et on peut toucher les dessins.
+// moi : { id, supprime } envoyé par le serveur
+function montrerDeja(moi) {
   session = null;
+  if (moi) monId = moi.id;
+  const retire = Boolean(moi && moi.supprime);
+  el("deja-texte").textContent = retire
+    ? "Ton dessin a été retiré. Reviens demain."
+    : "Tu as déjà dessiné aujourd'hui. Reviens demain.";
+  el("deja-consigne").textContent = texteConsigne("les dessins");
+  surbrillanceParDefaut = retire ? null : monId;
   afficherVue("deja");
   rafraichir();
   requestAnimationFrame(cadrer);

@@ -258,6 +258,7 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* ----- Déjà dessiné aujourd'hui ----- */
 .deja-phrase { font-weight: 700; font-size: 20px; line-height: 1.3; }
+#vue-deja { gap: 8px; }
 .fin-phrase { font-weight: 700; font-size: 22px; line-height: 1.3; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -311,6 +312,8 @@ button { -webkit-tap-highlight-color: transparent; }
   #vue-accueil { padding-top: 10vh; }
   #vue-accueil h2 { font-size: 40px; }
   #vue-fin { padding-top: 30vh; }
+  #vue-deja { padding-top: 10vh; }
+  .deja-phrase { font-size: 26px; }
 }
 
 /* Ordinateur plus étroit : on resserre les colonnes */
