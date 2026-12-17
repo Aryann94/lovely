@@ -249,17 +249,73 @@ function composerCompliment(a) {
   return ouverture + " " + phrases.join(" ");
 }
 
-// Obtient le commentaire de l'IA sur les pixels posés pendant ce tour.
-// Renvoie { commentaire, inapproprie }.
-async function obtenirCommentaire(tour) {
-  // Petite attente pour imiter le temps de réponse d'une IA
-  await attendre(1400);
-  return { commentaire: composerCompliment(analyser(tour)), inapproprie: false };
-}
+/* ========== 5. La vraie IA (fonction serveur /api/commenter) ========== */
+
+const DELAI_IA = 8000;          // au-delà de 8 secondes, on n'attend plus l'IA
+const ATTENTE_MIN = 1200;       // même un compliment préécrit prend un petit temps de « réflexion »
 
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* ========== 5. Interface ========== */
+// Exporte la toile en petite image PNG (256 x 256) pour l'envoyer à l'IA
+function exporterImage() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  dessinerToile(c);
+  return c.toDataURL("image/png");
+}
+
+// Contexte envoyé avec l'image : une toile de 32 x 32 cases est difficile à lire pour le modèle.
+// Aucune donnée personnelle : seulement des couleurs et des positions.
+function contexteDessin(tour) {
+  // Le dessin complet du passant : la dernière couleur posée sur chaque case
+  const parCase = new Map();
+  for (const p of session.pixels) parCase.set(p.y * TAILLE + p.x, p);
+  const dessin = [...parCase.values()];
+  const a = analyser(dessin);
+  const passant = etat.passants.find((p) => p.id === session.id);
+
+  return {
+    nbTour: tour.length,
+    nbTotal: dessin.length,
+    couleurs: a.couleurs,
+    zone: a.zone,
+    cadre: a.cadre,
+    recouverts: session.pixels.filter((p) => p.recouvre).length,
+    cases: dessin.map((p) => [p.x, p.y, COULEURS[p.couleur].nom]),
+    dejaDit: passant ? passant.compliments.slice(-3) : [],
+  };
+}
+
+// Obtient le commentaire de l'IA sur les pixels posés pendant ce tour.
+// Renvoie { commentaire, inapproprie }. Ne plante jamais : en cas de souci
+// (pas de clé, limite de requêtes, réponse trop lente...), on prend un compliment préécrit.
+async function obtenirCommentaire(tour) {
+  const debut = Date.now();
+  const controleur = new AbortController();
+  const minuteur = setTimeout(() => controleur.abort(), DELAI_IA);
+
+  try {
+    const reponse = await fetch("/api/commenter", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: exporterImage(), contexte: contexteDessin(tour) }),
+      signal: controleur.signal,
+    });
+    if (!reponse.ok) throw new Error("réponse " + reponse.status);
+    const donnees = await reponse.json();
+    if (typeof donnees.commentaire !== "string" || !donnees.commentaire.trim()) throw new Error("commentaire vide");
+    return { commentaire: donnees.commentaire.trim(), inapproprie: donnees.inapproprie === true };
+  } catch (err) {
+    console.info("IA indisponible (" + (err.name === "AbortError" ? "trop lente" : err.message) + ") : compliment préécrit.");
+    const reste = ATTENTE_MIN - (Date.now() - debut);
+    if (reste > 0) await attendre(reste);
+    return { commentaire: composerCompliment(analyser(tour)), inapproprie: false };
+  } finally {
+    clearTimeout(minuteur);
+  }
+}
+
+/* ========== 6. Interface ========== */
 
 function afficherVue(nom) {
   document.querySelectorAll(".vue").forEach((v) => v.classList.remove("active"));
@@ -461,7 +517,14 @@ async function montrerALIA() {
   bulle.classList.add("attente");
   zone.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
+  // Si l'IA prend son temps, le message d'attente change
+  const messages = ["Elle regarde de plus près", "Elle cherche les bons mots"];
+  const changeMessage = setInterval(() => {
+    if (messages.length) bulle.textContent = messages.shift();
+  }, 2500);
+
   const reponse = await obtenirCommentaire(session.tour);
+  clearInterval(changeMessage);
   session.attendIA = false;
   session.tour = [];
   bulle.classList.remove("attente");
@@ -587,7 +650,7 @@ el("reinitialiser").addEventListener("click", () => {
 // Si la largeur change (rotation du téléphone), l'aide peut changer
 window.addEventListener("resize", rafraichir);
 
-/* ========== 6. Démarrage ========== */
+/* ========== 7. Démarrage ========== */
 
 construirePalette();
 rafraichir();
