@@ -616,6 +616,7 @@ async function demarrerPartage() {
     etat.auteurs = donnees.auteurs;
     montrerFermeture(donnees.ferme);
     el("reinitialiser").hidden = true;   // la toile commune ne se réinitialise pas depuis la page
+    el("nouveau").hidden = true;         // un seul dessin par appareil et par jour
     rafraichir();
     setInterval(synchroniser, RAFRAICHISSEMENT);
   } catch (err) {
@@ -731,6 +732,10 @@ async function nouveauPassant() {
       ({ id, jeton, budget } = r);
     } catch (err) {
       el("commencer").disabled = el("nouveau").disabled = false;
+      if (err.statut === 409) {   // le serveur refuse : cet appareil a déjà dessiné aujourd'hui
+        montrerDeja();
+        return;
+      }
       if (err.statut === 423) {   // l'équipe a fermé la toile : on peut regarder, pas dessiner
         montrerFermeture(true);
         afficherVue("accueil");
@@ -1108,6 +1113,14 @@ function terminer() {
 }
 
 el("nouveau").addEventListener("click", nouveauPassant);
+
+// Cet appareil a déjà dessiné aujourd'hui (c'est le serveur qui le dit) : on ne propose plus de dessiner
+function montrerDeja() {
+  session = null;
+  afficherVue("deja");
+  rafraichir();
+  requestAnimationFrame(cadrer);
+}
 
 el("reinitialiser").addEventListener("click", () => {
   try { localStorage.removeItem(CLE_STOCKAGE); } catch (err) { /* rien */ }

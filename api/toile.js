@@ -12,27 +12,53 @@
 
   Le nombre de pixels de chaque passant est compté ici, sur le serveur :
   le navigateur ne peut pas s'en donner plus.
+
+  Un appareil ne peut commencer qu'un dessin par jour (heure de Paris). L'appareil est reconnu
+  par un cookie que le serveur lui donne (voir _commun.js). On ne limite pas par adresse IP :
+  sur un même wifi ou une même 4G, beaucoup de gens partagent la même adresse.
 */
 
 const crypto = require("crypto");
-const { TAILLE, NB_COULEURS, CLE, connecterRedis, empreinteIP, lireCorps, lireEntree, semer } = require("./_commun");
+const {
+  TAILLE, NB_COULEURS, CLE, connecterRedis, empreinteIP, lireCorps, lireEntree, semer,
+  lireAppareil, assurerAppareil, jourParis, DUREE_APPAREIL,
+} = require("./_commun");
 
 const PIXELS_DEPART = 20;
 const OFFRES = [10, 5, 3];
 const DUREE_SESSION = 7200;          // une session de passant expire au bout de 2 heures
-const SESSIONS_PAR_IP = 30;          // nombre de sessions qu'une même connexion peut ouvrir en 10 minutes
+const SESSIONS_PAR_IP = 20;          // garde-fou contre les abus : 20 nouvelles sessions par adresse IP en 10 minutes
 const LONGUEUR_MAX_COMPLIMENT = 300;
 
 /* ---------- Scripts exécutés d'un bloc dans Redis ---------- */
 
-// Pose des pixels en respectant le budget du passant.
-// KEYS : session, toile, avant. ARGV : case1, couleur1, case2, couleur2...
+// Un nouveau passant commence, si son appareil n'a pas déjà dessiné aujourd'hui.
+// KEYS : appareil, compteur, session.
+// ARGV : jour, jeton de session, budget, durée de la session, durée de l'appareil, identifiant d'appareil
+const SCRIPT_COMMENCER = `
+if redis.call('HGET', KEYS[1], 'jour') == ARGV[1] then
+  return {-1, tonumber(redis.call('HGET', KEYS[1], 'passant') or '0')}
+end
+local id = redis.call('INCR', KEYS[2])
+redis.call('HSET', KEYS[3], 'id', id, 'budget', ARGV[3], 'offre', 0, 'tour', 0, 'appareil', ARGV[6])
+redis.call('EXPIRE', KEYS[3], ARGV[4])
+redis.call('DEL', KEYS[1])
+redis.call('HSET', KEYS[1], 'passant', id, 'jour', ARGV[1], 'session', ARGV[2])
+redis.call('EXPIRE', KEYS[1], ARGV[5])
+return {id, 0}`;
+
+// Pose des pixels en respectant le budget du passant, et seulement depuis son appareil.
+// KEYS : session, toile, avant, appareil. ARGV : identifiant d'appareil, jeton, case1, couleur1, case2, couleur2...
 const SCRIPT_POSER = `
 local id = redis.call('HGET', KEYS[1], 'id')
 if not id then return {-1, 0} end
+local appareil = redis.call('HGET', KEYS[1], 'appareil')
+if appareil and appareil ~= ARGV[1] then return {-2, 0} end
+local passage = redis.call('HGET', KEYS[4], 'session')
+if passage and (passage ~= ARGV[2] or redis.call('HGET', KEYS[4], 'supprime') == '1') then return {-2, 0} end
 local budget = tonumber(redis.call('HGET', KEYS[1], 'budget'))
 local acceptes = 0
-for i = 1, #ARGV, 2 do
+for i = 3, #ARGV, 2 do
   if budget <= 0 then break end
   local case = ARGV[i]
   local valeur = ARGV[i + 1] .. ':' .. id
@@ -46,7 +72,7 @@ for i = 1, #ARGV, 2 do
 end
 redis.call('HSET', KEYS[1], 'budget', budget)
 redis.call('HINCRBY', KEYS[1], 'tour', acceptes)
-redis.call('EXPIRE', KEYS[3], ${DUREE_SESSION})
+redis.call('EXPIRE', KEYS[3], ${DUREE_APPAREIL})
 return {acceptes, budget}`;
 
 // Accepte l'offre suivante de pixels. KEYS : session. ARGV : les offres (10, 5, 3)
@@ -108,6 +134,7 @@ module.exports = async function handler(req, res) {
 
   try {
     if (req.method === "GET") {
+      assurerAppareil(req, res);   // à l'arrivée, le navigateur reçoit son identifiant d'appareil
       await semer(redis);
       if (req.query && req.query.compliments) return res.status(200).json(await lireCompliments(redis));
       if (req.query && req.query.dessin) return res.status(200).json(await lireComplimentDuDessin(redis, req.query.dessin));
@@ -126,7 +153,7 @@ module.exports = async function handler(req, res) {
     if (!session) return res.status(400).json({ erreur: "Session invalide" });
 
     switch (corps.action) {
-      case "poser": return await poser(redis, session, corps.pixels, res);
+      case "poser": return await poser(redis, req, session, corps.pixels, res);
       case "accepter": return await accepter(redis, session, res);
       case "effacer": return await effacer(redis, session, res);
       case "compliment": return await compliment(redis, session, corps.texte, res);
@@ -154,17 +181,21 @@ async function commencer(redis, req, res) {
   if (nbSessions > SESSIONS_PAR_IP) return res.status(429).json({ erreur: "Trop de sessions, réessaie plus tard" });
 
   await semer(redis);
-  const [id] = await redis([["INCR", CLE.compteur]]);
+  // Un dessin par appareil et par jour : c'est le serveur qui décide, pas la page
+  const appareil = assurerAppareil(req, res);
   const session = crypto.randomUUID();
-  await redis([
-    ["HSET", CLE.session(session), "id", String(id), "budget", String(PIXELS_DEPART), "offre", "0", "tour", "0"],
-    ["EXPIRE", CLE.session(session), String(DUREE_SESSION)],
-  ]);
+  const [[id]] = await redis([[
+    "EVAL", SCRIPT_COMMENCER, "3", CLE.appareil(appareil), CLE.compteur, CLE.session(session),
+    jourParis(), session, String(PIXELS_DEPART), String(DUREE_SESSION), String(DUREE_APPAREIL), appareil,
+  ]]);
+  if (id < 0) return res.status(409).json({ erreur: "Tu as déjà dessiné aujourd'hui", dejaDessine: true });
   return res.status(200).json({ jeton: session, id, budget: PIXELS_DEPART });
 }
 
 // Pose des pixels : [[x, y, couleur], ...]
-async function poser(redis, session, pixels, res) {
+async function poser(redis, req, session, pixels, res) {
+  const appareil = lireAppareil(req);
+  if (!appareil) return res.status(403).json({ erreur: "Appareil inconnu" });
   if (!Array.isArray(pixels) || pixels.length === 0 || pixels.length > 60) {
     return res.status(400).json({ erreur: "Pixels invalides" });
   }
@@ -177,8 +208,9 @@ async function poser(redis, session, pixels, res) {
     args.push(String(y * TAILLE + x), String(c));
   }
   const [[acceptes, budget]] = await redis([
-    ["EVAL", SCRIPT_POSER, "3", CLE.session(session), CLE.toile, CLE.avant(session), ...args],
+    ["EVAL", SCRIPT_POSER, "4", CLE.session(session), CLE.toile, CLE.avant(session), CLE.appareil(appareil), appareil, session, ...args],
   ]);
+  if (acceptes === -2) return res.status(403).json({ erreur: "Ce dessin est terminé" });
   if (acceptes < 0) return res.status(404).json({ erreur: "Session expirée" });
   return res.status(200).json({ acceptes, budget });
 }

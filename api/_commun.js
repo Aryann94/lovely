@@ -23,6 +23,7 @@ const CLE = {
   ferme: P + "ferme",             // si cette clé existe, les nouveaux passants ne peuvent pas commencer
   session: (jeton) => P + "session:" + jeton,
   avant: (jeton) => P + "avant:" + jeton, // ce qu'il y avait sous les pixels du passant
+  appareil: (id) => P + "appareil:" + id,  // hash : passant, jour du passage, session, supprime
   ip: (empreinte) => P + "ip:" + empreinte,
   echecsAdmin: (empreinte) => P + "admin-echecs:" + empreinte,
 };
@@ -87,6 +88,36 @@ function lireEntree(entree) {
   return i > 0 ? { id: Number(entree.slice(0, i)), texte: entree.slice(i + 1) } : null;
 }
 
+/* ---------- Appareils : un dessin par appareil et par jour ---------- */
+
+// Chaque navigateur reçoit un identifiant d'appareil, tiré au hasard par le serveur.
+// Il est rangé dans un cookie « httpOnly » : le code de la page ne peut ni le lire ni le changer.
+const COOKIE_APPAREIL = "teb_appareil";
+const DUREE_COOKIE = 400 * 24 * 3600;   // environ un an (les navigateurs plafonnent à 400 jours)
+const DUREE_APPAREIL = 2 * 24 * 3600;   // dans Redis, un passage est oublié au bout de 2 jours
+
+// L'identifiant d'appareil envoyé par le navigateur, ou null
+function lireAppareil(req) {
+  const cookies = String(req.headers.cookie || "");
+  const trouve = cookies.match(new RegExp("(?:^|;\\s*)" + COOKIE_APPAREIL + "=([0-9a-f-]{36})(?:;|$)"));
+  return trouve ? trouve[1] : null;
+}
+
+// Donne un identifiant d'appareil au navigateur s'il n'en a pas encore
+function assurerAppareil(req, res) {
+  const existant = lireAppareil(req);
+  if (existant) return existant;
+  const id = crypto.randomUUID();
+  const securise = String(req.headers["x-forwarded-proto"] || "").includes("https") ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `${COOKIE_APPAREIL}=${id}; Path=/; Max-Age=${DUREE_COOKIE}; HttpOnly; SameSite=Lax${securise}`);
+  return id;
+}
+
+// La date du jour à Paris, par exemple « 2026-12-18 » (le passage compte pour cette journée)
+function jourParis(date = new Date()) {
+  return new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+}
+
 /* ---------- Toile de départ ---------- */
 
 // Quelques faux passants, pour que la toile ne soit pas vide au début.
@@ -148,4 +179,5 @@ async function semer(redis, force = false) {
 module.exports = {
   TAILLE, NB_COULEURS, P, CLE,
   connecterRedis, toutesLesCles, empreinteIP, lireCorps, lireEntree, semer,
+  lireAppareil, assurerAppareil, jourParis, DUREE_APPAREIL,
 };
