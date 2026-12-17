@@ -635,12 +635,8 @@ function passerEnLocal() {
   el("reinitialiser").hidden = false;
 }
 
-// Envoie au serveur les pixels posés (par petits lots, un envoi à la fois)
-function planifierEnvoi() {
-  clearTimeout(minuteurEnvoi);
-  minuteurEnvoi = setTimeout(envoyerPixels, 400);
-}
-
+// Envoie au serveur les pixels posés, quand le passant montre son dessin à l'IA
+// (par petits lots, un envoi à la fois)
 async function envoyerPixels() {
   clearTimeout(minuteurEnvoi);
   if (envoiEnCours) await envoiEnCours;
@@ -675,7 +671,26 @@ function montrerOutils(oui) {
   document.body.classList.toggle("en-dessin", oui);
 }
 
+// Le panneau peut se fermer pour ne regarder que la toile.
+// Sur téléphone, il descend et ne laisse dépasser que sa poignée ; sur ordinateur, il se replie sur le côté.
+function ouvrirPanneau(ouvrir) {
+  const ferme = !ouvrir;
+  if (document.body.classList.contains("panneau-ferme") === ferme) return;
+  document.body.classList.toggle("panneau-ferme", ferme);
+  const bouton = el("basculer-panneau");
+  bouton.setAttribute("aria-expanded", String(ouvrir));
+  bouton.setAttribute("aria-label", ouvrir ? "Fermer le panneau" : "Ouvrir le panneau");
+  bouton.title = bouton.getAttribute("aria-label");
+  // Panneau fermé : son contenu ne reçoit plus le clavier ni le lecteur d'écran
+  experience.querySelectorAll(".vue").forEach((v) => { v.inert = ferme; });
+  // La place de la toile change : on recadre maintenant, puis à la fin de l'animation
+  surRedimensionnement();
+  setTimeout(surRedimensionnement, 320);
+}
+el("basculer-panneau").addEventListener("click", () => ouvrirPanneau(document.body.classList.contains("panneau-ferme")));
+
 function afficherVue(nom) {
+  ouvrirPanneau(true);
   document.querySelectorAll(".vue").forEach((v) => v.classList.remove("active"));
   el("vue-" + nom).classList.add("active");
   document.body.dataset.vue = nom;
@@ -718,7 +733,10 @@ function rafraichir() {
     el("unite-budget").textContent = session.budget > 1 ? "pixels" : "pixel";
     el("numero-passant").textContent = "Passant n°" + session.id;
     el("montrer").disabled = !session.peutDessiner || session.tour.length === 0;
+    el("annuler").disabled = !session.peutDessiner || session.tour.length === 0;
+    el("refaire").disabled = !session.peutDessiner || session.refaire.length === 0;
     el("aide").textContent = !session.peutDessiner ? ""
+      : session.budget === 0 ? "Tu as posé tous tes pixels. Annule un trait pour changer, ou montre ton dessin à l'IA."
       : ecranTactile ? "Touche ou glisse un doigt pour colorier. Deux doigts pour te déplacer et zoomer."
       : "Clique ou glisse pour colorier. Molette pour zoomer, clic droit pour te déplacer.";
   }
@@ -760,7 +778,9 @@ async function nouveauPassant() {
     compliments: [],          // ce que l'IA a dit à ce passant
     budget,
     couleur: 2,               // rouge par défaut
-    tour: [],                 // pixels posés depuis le dernier commentaire
+    tour: [],                 // pixels posés depuis le dernier commentaire (on peut les annuler)
+    trait: 0,                 // numéro du trait en cours : un glissé du doigt = un trait
+    refaire: [],              // traits annulés, qu'on peut rétablir
     pixels: [],               // tous les pixels posés par ce passant
     avant: {},                // ce qu'il y avait sous chaque pixel posé (pour pouvoir l'effacer)
     offre: 0,                 // prochaine offre de pixels à proposer
@@ -794,6 +814,7 @@ const peutPeindre = () => session && session.peutDessiner && session.budget > 0;
 
 function commencerPeinture(p) {
   geste = { type: "peindre", derniere: null };
+  if (session) session.trait++;   // tout ce qui est colorié jusqu'au lever du doigt forme un seul trait
   peindreJusqua(p);
 }
 
@@ -943,38 +964,79 @@ el("zoom-tout").addEventListener("click", cadrer);
 
 /* ----- Poser un pixel ----- */
 
-function poserCase(x, y) {
+// couleur et depuisRefaire servent à « Rétablir » : on repose un trait annulé, dans ses couleurs
+function poserCase(x, y, couleur = session && session.couleur, depuisRefaire = false) {
   if (!peutPeindre()) return;
   const i = y * TAILLE + x;
 
   // Rien ne change si la case a déjà cette couleur et ce propriétaire : on ne gâche pas de pixel
-  if (etat.couleurs[i] === session.couleur && etat.auteurs[i] === session.id) return;
+  if (etat.couleurs[i] === couleur && etat.auteurs[i] === session.id) return;
 
   // On retient ce qu'il y avait avant, la première fois qu'on touche cette case
   if (!(i in session.avant)) session.avant[i] = { couleur: etat.couleurs[i], auteur: etat.auteurs[i] };
 
   const recouvre = etat.couleurs[i] >= 0 && etat.auteurs[i] !== 0 && etat.auteurs[i] !== session.id;
-  const pixel = { x, y, couleur: session.couleur, recouvre };
+  // avantCase : ce qu'il y avait juste avant ce pixel-ci (pour l'annuler)
+  const pixel = { x, y, couleur, recouvre, trait: session.trait, avantCase: { couleur: etat.couleurs[i], auteur: etat.auteurs[i] } };
   session.tour.push(pixel);
   session.pixels.push(pixel);
+  if (!depuisRefaire) session.refaire = [];   // un nouveau trait efface ce qu'on pouvait rétablir
 
-  etat.couleurs[i] = session.couleur;
+  etat.couleurs[i] = couleur;
   etat.auteurs[i] = session.id;
   session.budget--;
-  if (partage) {
-    enAttente.push([x, y, session.couleur]);
-    planifierEnvoi();
-  }
+  // Sur la toile partagée, les pixels attendent ici : ils partent quand on montre le dessin à l'IA.
+  // Avant ça, on peut annuler et recommencer sans que personne ne le voie.
+  if (partage) enAttente.push([x, y, couleur]);
   sauver();
   rafraichir();
 
-  // Plus de pixels : l'IA regarde le dessin automatiquement
-  if (session.budget === 0) {
-    session.peutDessiner = false;
-    geste = null;
-    setTimeout(montrerALIA, 500);
-  }
+  // Plus de pixels : le doigt ne colorie plus, mais on peut encore annuler avant de valider
+  if (session.budget === 0) geste = null;
 }
+
+/* ----- Annuler et rétablir un trait (avant de montrer le dessin à l'IA) ----- */
+
+function annuler() {
+  if (!session || !session.peutDessiner || session.attendIA || session.tour.length === 0) return;
+  const trait = session.tour[session.tour.length - 1].trait;
+  const retires = [];
+  // On défait les pixels du dernier trait, du plus récent au plus ancien
+  while (session.tour.length && session.tour[session.tour.length - 1].trait === trait) {
+    const p = session.tour.pop();
+    const i = p.y * TAILLE + p.x;
+    etat.couleurs[i] = p.avantCase.couleur;
+    etat.auteurs[i] = p.avantCase.auteur;
+    session.pixels.splice(session.pixels.lastIndexOf(p), 1);
+    // Ce pixel ne partira plus vers la toile commune
+    for (let k = enAttente.length - 1; k >= 0; k--) {
+      if (enAttente[k][0] === p.x && enAttente[k][1] === p.y) { enAttente.splice(k, 1); break; }
+    }
+    if (!session.pixels.some((q) => q.x === p.x && q.y === p.y)) delete session.avant[i];
+    session.budget++;
+    retires.unshift(p);
+  }
+  session.refaire.push(retires);
+  sauver();
+  rafraichir();
+}
+
+function refaire() {
+  if (!session || !session.peutDessiner || session.attendIA || session.refaire.length === 0) return;
+  const trait = session.refaire.pop();
+  session.trait++;
+  for (const p of trait) poserCase(p.x, p.y, p.couleur, true);
+}
+
+el("annuler").addEventListener("click", annuler);
+el("refaire").addEventListener("click", refaire);
+// Au clavier : Ctrl+Z pour annuler, Ctrl+Maj+Z ou Ctrl+Y pour rétablir
+document.addEventListener("keydown", (ev) => {
+  if (!(ev.ctrlKey || ev.metaKey) || document.body.dataset.vue !== "dessin") return;
+  const touche = ev.key.toLowerCase();
+  if (touche === "z" && !ev.shiftKey) { ev.preventDefault(); annuler(); }
+  else if ((touche === "z" && ev.shiftKey) || touche === "y") { ev.preventDefault(); refaire(); }
+});
 
 /* ----- L'IA commente, puis essaie de retenir le passant ----- */
 
@@ -999,8 +1061,10 @@ async function montrerALIA() {
   if (!session || session.tour.length === 0 || session.attendIA) return;
   session.peutDessiner = false;
   session.attendIA = true;
+  session.refaire = [];   // une fois montré, le dessin est validé
   caseVisee = null;
   montrerOutils(false);
+  ouvrirPanneau(true);
 
   const bulle = el("bulle-ia");
   el("offre-ia").hidden = true;
@@ -1023,6 +1087,7 @@ async function montrerALIA() {
   session.attendIA = false;
   session.tour = [];
   bulle.classList.remove("attente");
+  ouvrirPanneau(true);   // ce que dit l'IA doit se voir, même si on avait fermé le panneau
 
   // Contenu jugé inapproprié : on efface le dessin et on s'arrête là
   if (reponse.inapproprie) {

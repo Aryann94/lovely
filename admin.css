@@ -19,7 +19,7 @@ body {
 }
 
 .admin { max-width: 976px; margin: 0 auto; padding: var(--e-3) var(--e-2) var(--e-8); }
-h1, h2 { font-family: var(--police-pixel); font-weight: 500; }
+h1, h2 { font-family: var(--police-pixel); font-weight: 500; text-shadow: 0.038em 0 0 currentColor; letter-spacing: 0.01em; }
 h1 { font-size: var(--t-32); line-height: var(--l-32); }
 h2 { font-size: var(--t-24); line-height: var(--l-24); }
 

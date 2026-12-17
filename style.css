@@ -33,8 +33,10 @@ button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-
 h2, .merci, .deja-phrase, .fin-phrase {
   font-family: var(--police-pixel);
   font-weight: 500;
-  letter-spacing: -0.01em;
   text-wrap: balance;
+  /* gras en pixels (voir .gras-pixel dans marque.css) : les traits verticaux sont doublés */
+  text-shadow: 0.038em 0 0 currentColor;
+  letter-spacing: 0.01em;
 }
 
 /* « L'IA », « L'IA lui a dit : » : la voix de l'IA est signée en pixels violets */
@@ -193,8 +195,31 @@ body:not(.en-dessin) .coords { display: none; }
   border-radius: var(--r-3) var(--r-3) 0 0;
   padding: var(--e-3) var(--e-2) max(var(--e-3), env(safe-area-inset-bottom));
   box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.32);
-  transition: background-color 0.4s, color 0.4s;
+  transition: background-color 0.4s, color 0.4s, transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
+/* Sur téléphone, le panneau commence par sa poignée : la toucher le fait descendre */
+.experience { padding-top: var(--e-1); }
+.basculer {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 32px;
+  margin-bottom: var(--e-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--gris);
+  cursor: pointer;
+}
+.basculer:hover { background: rgba(22, 22, 22, 0.06); }
+.basculer:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.basculer .icone { transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
+.sur-ordinateur { display: none !important; }
+.experience.sombre .basculer { color: var(--gris-clair); }
+/* Panneau fermé : il descend, seule la poignée dépasse (48 px), la flèche se retourne */
+.panneau-ferme .experience { transform: translateY(calc(100% - 48px - env(safe-area-inset-bottom))); }
+.panneau-ferme .basculer .icone { transform: rotate(180deg); }
 
 .vue { display: none; }
 /* Entre deux groupes d'une vue : 24 px */
@@ -214,7 +239,10 @@ body:not(.en-dessin) .coords { display: none; }
 
 /* ----- Dessin ----- */
 .outils { display: flex; flex-direction: column; gap: var(--e-2); }
-.outils .btn { margin-top: var(--e-1); }   /* 16 + 8 : le bouton se détache des outils */
+/* Annuler, rétablir et valider : sur la même ligne, détachés des outils (16 + 8) */
+.valider { display: flex; gap: var(--e-1); margin-top: var(--e-1); }
+.valider #montrer { flex: 1; }
+.btn.carre { width: 56px; padding: 0; flex: none; }
 
 .compteur {
   display: flex;
@@ -227,6 +255,7 @@ body:not(.en-dessin) .coords { display: none; }
 .reste strong {
   font-family: var(--police-pixel);
   font-weight: 500;
+  text-shadow: 0.038em 0 0 currentColor;   /* gras en pixels */
   font-size: var(--t-32);
   line-height: var(--l-32);
   font-variant-numeric: tabular-nums;
@@ -352,7 +381,7 @@ body:not(.en-dessin) .coords { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .attente::after { animation: none; }
   .fin-ia .consigne, .fin-ia .lien { animation: none; }
-  .experience, .palette button, .btn { transition: none; }
+  .experience, .palette button, .btn, .basculer .icone { transition: none; }
 }
 
 /* ===== Grand écran : la toile en grand à gauche, l'expérience à droite ===== */
@@ -397,6 +426,15 @@ body:not(.en-dessin) .coords { display: none; }
     box-shadow: none;
     padding: var(--e-3) var(--e-4);
   }
+  /* Le bouton pour replier le panneau, en haut à droite */
+  .basculer { width: 40px; height: 40px; margin: 0 0 var(--e-2) auto; }
+  .sur-telephone { display: none !important; }
+  .sur-ordinateur { display: block !important; }
+  /* Panneau replié : une fine colonne avec le bouton pour le rouvrir, la toile prend la place */
+  .panneau-ferme .scene { grid-template-columns: minmax(0, 1fr) 72px; }
+  .panneau-ferme .experience { transform: none; padding: var(--e-3) var(--e-2); }
+  .panneau-ferme .experience .vue.active { display: none; }
+  .panneau-ferme .basculer { margin: 0 auto; }
   #vue-accueil h2 { font-size: var(--t-48); line-height: var(--l-48); }
   .bulle { font-size: var(--t-24); line-height: var(--l-24); }
   .merci, .deja-phrase, .fin-phrase { font-size: var(--t-32); line-height: var(--l-32); }

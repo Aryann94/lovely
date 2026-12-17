@@ -62,6 +62,13 @@
 
 ::selection { background: var(--violet); color: #fff; }
 
+/* ----- Gras en pixels : Geist Pixel n'a qu'une épaisseur. Comme dans les polices pixel classiques,
+   on double chaque trait vertical d'un module (1 module = 0,038 em). Pour les textes de 24 px et plus. ----- */
+.gras-pixel {
+  text-shadow: 0.038em 0 0 currentColor;
+  letter-spacing: 0.01em;      /* le trait doublé mange un peu l'espace entre les lettres */
+}
+
 /* ----- Le logo : « l♥vely », dessiné en chemins (pas d'image), le cœur prend la couleur --coeur ----- */
 .logo {
   display: block;

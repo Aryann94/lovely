@@ -62,7 +62,7 @@ h1 { grid-column: 1 / -1; font-size: var(--t-48); color: var(--clair); }
   padding: var(--e-6) var(--e-6) var(--e-4) var(--e-1);
 }
 /* « L'IA a dit » : la voix de l'IA, en pixels violets, à la hauteur du logo */
-.etiquette { font-family: var(--police-pixel); font-size: var(--t-24); line-height: var(--l-24); font-weight: 500; color: var(--accent); }
+.etiquette { font-family: var(--police-pixel); font-size: var(--t-24); line-height: var(--l-24); font-weight: 500; color: var(--accent); text-shadow: 0.038em 0 0 currentColor; letter-spacing: 0.01em; }
 
 .defile {
   list-style: none;
