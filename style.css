@@ -237,6 +237,16 @@ button { -webkit-tap-highlight-color: transparent; }
 .consigne { color: var(--gris); font-size: 15px; }
 /* La consigne et « Terminer » arrivent juste après le merci de l'IA */
 .fin-ia .consigne, .fin-ia .lien { animation: apparaitre 0.6s ease 1s both; }
+
+/* Supprimer son dessin : un lien discret, puis une confirmation */
+.supprimer { display: flex; flex-direction: column; align-items: flex-start; }
+.supprimer .lien { padding-top: 0; }
+.confirmer { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.confirmer p { font-weight: 600; font-size: 16px; }
+.choix-ligne { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn.petit { min-height: 46px; padding: 10px 20px; font-size: 15px; }
+.erreur { color: var(--accent); font-size: 14px; }
+.confirmer[hidden], .supprimer[hidden] { display: none; }
 @keyframes apparaitre { from { opacity: 0; } }
 
 .attente::after {

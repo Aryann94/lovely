@@ -47,6 +47,7 @@
     <div class="vue active" id="vue-accueil">
       <h2>Tout est beau</h2>
       <p>Tu as <strong>20 pixels</strong> pour dessiner sur la toile commune de l'abribus. Une IA regardera ton dessin.</p>
+      <p class="ferme" id="retire" hidden>Ton dessin a été retiré de la toile. Tu peux en faire un autre.</p>
       <p class="ferme" id="ferme" hidden>La toile est fermée pour le moment. Tu peux la regarder, mais pas dessiner.</p>
       <button id="commencer" class="btn" type="button">Commencer</button>
     </div>
@@ -77,6 +78,17 @@
           <p class="offre" id="merci">Merci pour ton dessin.</p>
           <p class="consigne" id="consigne">Touche les autres dessins pour lire ce que l'IA leur a dit.</p>
           <button id="terminer" class="lien" type="button">Terminer</button>
+          <div class="supprimer" id="supprimer-fin" data-supprimer hidden>
+            <button class="lien" type="button" data-demander>Supprimer mon dessin</button>
+            <div class="confirmer" data-confirmer hidden>
+              <p>Supprimer ton dessin de la toile ?</p>
+              <div class="choix-ligne">
+                <button class="btn petit" type="button" data-oui>Supprimer</button>
+                <button class="btn secondaire petit" type="button" data-non>Annuler</button>
+              </div>
+              <p class="erreur" data-erreur hidden>Le dessin n'a pas pu être retiré. Réessaie.</p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -85,6 +97,17 @@
     <div class="vue" id="vue-deja">
       <p class="deja-phrase" id="deja-texte">Tu as déjà dessiné aujourd'hui. Reviens demain.</p>
       <p class="consigne" id="deja-consigne">Touche les dessins pour lire ce que l'IA leur a dit.</p>
+      <div class="supprimer" id="supprimer-deja" data-supprimer hidden>
+        <button class="lien" type="button" data-demander>Supprimer mon dessin</button>
+        <div class="confirmer" data-confirmer hidden>
+          <p>Supprimer ton dessin de la toile ?</p>
+          <div class="choix-ligne">
+            <button class="btn petit" type="button" data-oui>Supprimer</button>
+            <button class="btn secondaire petit" type="button" data-non>Annuler</button>
+          </div>
+          <p class="erreur" data-erreur hidden>Le dessin n'a pas pu être retiré. Réessaie.</p>
+        </div>
+      </div>
     </div>
 
     <!-- 3. Fin : la toile reste visible derrière -->

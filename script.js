@@ -727,6 +727,7 @@ function rafraichir() {
 // Nouveau passant : il vient de scanner le QR code
 async function nouveauPassant() {
   let id, jeton = null, budget = PIXELS_DEPART;
+  el("retire").hidden = true;
   if (partage) {
     // Le serveur donne le numéro du passant et compte ses pixels
     el("commencer").disabled = el("nouveau").disabled = true;
@@ -1096,12 +1097,63 @@ function laisserExplorer(merci) {
   el("consigne").textContent = texteConsigne("les autres dessins");
   el("fin-ia").hidden = false;
   surbrillanceParDefaut = merci ? monId : null;   // un dessin retiré n'a plus rien à montrer
+  // Sur la toile partagée, on peut retirer son dessin (s'il est encore sur la toile)
+  proposerSuppression("supprimer-fin", partage && merci);
   rafraichir();
   requestAnimationFrame(cadrer);
 }
 
 el("non").addEventListener("click", () => laisserExplorer(true));
 el("terminer").addEventListener("click", terminer);
+
+/* ----- Supprimer son dessin ----- */
+
+// Montre (ou cache) le lien « Supprimer mon dessin », confirmation refermée
+function proposerSuppression(idBloc, oui) {
+  const bloc = el(idBloc);
+  bloc.hidden = !oui;
+  bloc.querySelector("[data-demander]").hidden = false;
+  bloc.querySelector("[data-confirmer]").hidden = true;
+  bloc.querySelector("[data-erreur]").hidden = true;
+}
+
+document.querySelectorAll("[data-supprimer]").forEach((bloc) => {
+  const demander = bloc.querySelector("[data-demander]");
+  const confirmer = bloc.querySelector("[data-confirmer]");
+  demander.addEventListener("click", () => {
+    demander.hidden = true;
+    confirmer.hidden = false;
+    confirmer.querySelector("[data-non]").focus();
+  });
+  confirmer.querySelector("[data-non]").addEventListener("click", () => proposerSuppression(bloc.id, true));
+  confirmer.querySelector("[data-oui]").addEventListener("click", () => supprimerMonDessin(bloc));
+});
+
+// Le serveur retire les pixels du passant (ce qu'il y avait dessous revient) et son compliment.
+// L'appareil retrouve son passage du jour : on revient à l'accueil, avec « Commencer ».
+async function supprimerMonDessin(bloc) {
+  const boutons = bloc.querySelectorAll("button");
+  boutons.forEach((b) => (b.disabled = true));
+  try {
+    await envoyerPixels();
+    await apiToile("POST", { action: "supprimer" });
+  } catch (err) {
+    console.info("Dessin non supprimé :", err.message);
+    bloc.querySelector("[data-erreur]").hidden = false;
+    return;
+  } finally {
+    boutons.forEach((b) => (b.disabled = false));
+  }
+  complimentsConnus.delete(monId);
+  fermerBulle();
+  session = null;
+  surbrillanceParDefaut = null;
+  el("retire").hidden = false;
+  afficherVue("accueil");
+  rafraichir();
+  requestAnimationFrame(cadrer);
+  synchroniser();
+}
 
 /* ----- Fin et nouveau passant ----- */
 
@@ -1122,16 +1174,13 @@ function texteConsigne(quoi) {
 
 // Cet appareil a déjà dessiné aujourd'hui (c'est le serveur qui le dit) : on ne propose plus de dessiner.
 // La toile entière reste visible, son dessin en avant, et on peut toucher les dessins.
-// moi : { id, supprime } envoyé par le serveur
+// moi : { id } envoyé par le serveur
 function montrerDeja(moi) {
   session = null;
   if (moi) monId = moi.id;
-  const retire = Boolean(moi && moi.supprime);
-  el("deja-texte").textContent = retire
-    ? "Ton dessin a été retiré. Reviens demain."
-    : "Tu as déjà dessiné aujourd'hui. Reviens demain.";
   el("deja-consigne").textContent = texteConsigne("les dessins");
-  surbrillanceParDefaut = retire ? null : monId;
+  surbrillanceParDefaut = monId;
+  proposerSuppression("supprimer-deja", etat.auteurs.includes(monId));
   afficherVue("deja");
   rafraichir();
   requestAnimationFrame(cadrer);

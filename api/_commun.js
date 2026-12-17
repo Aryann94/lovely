@@ -24,6 +24,7 @@ const CLE = {
   session: (jeton) => P + "session:" + jeton,
   avant: (jeton) => P + "avant:" + jeton, // ce qu'il y avait sous les pixels du passant
   appareil: (id) => P + "appareil:" + id,  // hash : passant, jour du passage, session, supprime
+  supprimes: P + "supprimes",     // ensemble des passants qui ont supprimé leur dessin
   ip: (empreinte) => P + "ip:" + empreinte,
   echecsAdmin: (empreinte) => P + "admin-echecs:" + empreinte,
 };

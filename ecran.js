@@ -107,6 +107,7 @@ function ajouterEnHaut(c, { anime = true } = {}) {
   qui.className = "qui";
   qui.textContent = "à passant n°" + c.id;
   li.append(texte, qui);
+  li.dataset.cle = cleDe(c);
   const liste = el("defile");
   liste.prepend(li);
   while (liste.children.length > VISIBLES) liste.lastElementChild.remove();
@@ -154,6 +155,9 @@ async function lireCompliments() {
     const donnees = await lire("?compliments=1");
     compliments = donnees.liste;
     majCompteur(donnees.nombre);
+    // Un compliment retiré (dessin supprimé par son passant, ou par l'équipe) quitte aussi la colonne
+    const encore = new Set(compliments.map(cleDe));
+    [...el("defile").children].forEach((li) => { if (!encore.has(li.dataset.cle)) li.remove(); });
   } catch (err) {
     console.info("Compliments indisponibles, on réessaie :", err.message);
   }

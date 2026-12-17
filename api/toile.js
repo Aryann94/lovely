@@ -9,6 +9,7 @@
   GET  /api/toile?compliments=1   -> les 20 derniers compliments et leur nombre total (pour /ecran)
   GET  /api/toile?dessin=12       -> le compliment fait au dessin du passant n°12
   POST /api/toile { action: ... } -> commencer, poser, accepter, effacer, compliment
+  POST /api/toile { action: "supprimer" } -> l'appareil retire son dessin du jour (sans jeton : c'est le cookie qui compte)
 
   Le nombre de pixels de chaque passant est compté ici, sur le serveur :
   le navigateur ne peut pas s'en donner plus.
@@ -37,7 +38,7 @@ const LONGUEUR_MAX_COMPLIMENT = 300;
 // ARGV : jour, jeton de session, budget, durée de la session, durée de l'appareil, identifiant d'appareil
 const SCRIPT_COMMENCER = `
 if redis.call('HGET', KEYS[1], 'jour') == ARGV[1] then
-  return {-1, tonumber(redis.call('HGET', KEYS[1], 'passant') or '0'), redis.call('HGET', KEYS[1], 'supprime') == '1' and 1 or 0}
+  return {-1, tonumber(redis.call('HGET', KEYS[1], 'passant') or '0')}
 end
 local id = redis.call('INCR', KEYS[2])
 redis.call('HSET', KEYS[3], 'id', id, 'budget', ARGV[3], 'offre', 0, 'tour', 0, 'appareil', ARGV[6])
@@ -121,6 +122,53 @@ redis.call('HSETNX', KEYS[5], id, ARGV[1])
 redis.call('INCR', KEYS[6])
 return 1`;
 
+// Le passant supprime son dessin : ce qu'il y avait dessous revient, son compliment n'est plus affiché.
+// Le compteur de compliments ne baisse pas (l'IA l'a quand même dit). L'appareil retrouve son passage du jour :
+// il peut refaire un dessin.
+// KEYS : appareil, session, toile, avant, compliments, dernier, premiers, supprimes. ARGV : numéro du passant
+const SCRIPT_SUPPRIMER = `
+if redis.call('HGET', KEYS[1], 'supprime') == '1' then return -1 end
+local id = ARGV[1]
+local function auteur(valeur) return valeur and string.match(valeur, ':(%d+)$') end
+local n = 0
+-- 1. Ce qu'il y avait sous ses pixels revient (sauf un dessin lui-même supprimé)
+local avant = redis.call('HGETALL', KEYS[4])
+for i = 1, #avant, 2 do
+  local case, precedent = avant[i], avant[i + 1]
+  if auteur(redis.call('HGET', KEYS[3], case)) == id then
+    local dessous = auteur(precedent)
+    if precedent == '' or (dessous and redis.call('SISMEMBER', KEYS[8], dessous) == 1) then
+      redis.call('HDEL', KEYS[3], case)
+    else
+      redis.call('HSET', KEYS[3], case, precedent)
+    end
+    n = n + 1
+  end
+end
+-- 2. S'il lui reste des cases (dessous oublié), on les vide
+local cases = redis.call('HGETALL', KEYS[3])
+for i = 1, #cases, 2 do
+  if auteur(cases[i + 1]) == id then redis.call('HDEL', KEYS[3], cases[i]); n = n + 1 end
+end
+redis.call('DEL', KEYS[4])
+redis.call('SADD', KEYS[8], id)
+-- 3. Son compliment n'est plus affiché (ni dans la bulle, ni sur l'écran de l'abribus)
+local debut = id .. '|'
+for _, entree in ipairs(redis.call('LRANGE', KEYS[5], 0, -1)) do
+  if string.sub(entree, 1, #debut) == debut then redis.call('LREM', KEYS[5], 0, entree) end
+end
+local dernier = redis.call('GET', KEYS[6])
+if dernier and string.sub(dernier, 1, #debut) == debut then
+  local precedent = redis.call('LINDEX', KEYS[5], 0)
+  if precedent then redis.call('SET', KEYS[6], precedent) else redis.call('DEL', KEYS[6]) end
+end
+redis.call('HDEL', KEYS[7], id)
+-- 4. L'appareil peut redessiner aujourd'hui ; l'ancienne session, elle, ne sert plus
+redis.call('HSET', KEYS[1], 'supprime', '1')
+redis.call('HDEL', KEYS[1], 'jour')
+redis.call('DEL', KEYS[2])
+return n`;
+
 /* ---------- La fonction ---------- */
 
 module.exports = async function handler(req, res) {
@@ -147,6 +195,7 @@ module.exports = async function handler(req, res) {
     if (!corps) return res.status(400).json({ erreur: "Requête invalide" });
 
     if (corps.action === "commencer") return await commencer(redis, req, res);
+    if (corps.action === "supprimer") return await supprimer(redis, req, res);
 
     // Toutes les autres actions demandent le jeton de session reçu à « commencer »
     const session = typeof corps.jeton === "string" && /^[0-9a-f-]{36}$/.test(corps.jeton) ? corps.jeton : null;
@@ -184,12 +233,12 @@ async function commencer(redis, req, res) {
   // Un dessin par appareil et par jour : c'est le serveur qui décide, pas la page
   const appareil = assurerAppareil(req, res);
   const session = crypto.randomUUID();
-  const [[id, passant, supprime]] = await redis([[
+  const [[id, passant]] = await redis([[
     "EVAL", SCRIPT_COMMENCER, "3", CLE.appareil(appareil), CLE.compteur, CLE.session(session),
     jourParis(), session, String(PIXELS_DEPART), String(DUREE_SESSION), String(DUREE_APPAREIL), appareil,
   ]]);
   if (id < 0) {
-    return res.status(409).json({ erreur: "Tu as déjà dessiné aujourd'hui", dejaDessine: true, moi: { id: passant, supprime: supprime === 1 } });
+    return res.status(409).json({ erreur: "Tu as déjà dessiné aujourd'hui", dejaDessine: true, moi: { id: passant } });
   }
   return res.status(200).json({ jeton: session, id, budget: PIXELS_DEPART });
 }
@@ -229,6 +278,22 @@ async function effacer(redis, session, res) {
   return res.status(200).json({ effaces: n });
 }
 
+// L'appareil retire son dessin du jour
+async function supprimer(redis, req, res) {
+  const appareil = lireAppareil(req);
+  if (!appareil) return res.status(403).json({ erreur: "Appareil inconnu" });
+  const [champs] = await redis([["HGETALL", CLE.appareil(appareil)]]);
+  const passage = enObjet(champs);
+  if (!passage.passant || !/^[0-9a-f-]{36}$/.test(passage.session || "")) {
+    return res.status(404).json({ erreur: "Aucun dessin à supprimer" });
+  }
+  const [n] = await redis([[
+    "EVAL", SCRIPT_SUPPRIMER, "8", CLE.appareil(appareil), CLE.session(passage.session), CLE.toile, CLE.avant(passage.session),
+    CLE.compliments, CLE.dernier, CLE.premiers, CLE.supprimes, String(passage.passant),
+  ]]);
+  return res.status(200).json({ effaces: Math.max(0, n), dejaSupprime: n < 0 });
+}
+
 async function compliment(redis, session, texte, res) {
   if (typeof texte !== "string" || !texte.trim()) return res.status(400).json({ erreur: "Compliment vide" });
   const propre = texte.replace(/\s+/g, " ").trim().slice(0, LONGUEUR_MAX_COMPLIMENT);
@@ -255,12 +320,18 @@ async function lireToile(redis, appareil) {
   return { couleurs, auteurs, dernier: lireEntree(dernier), ferme: ferme === 1, moi: passageDuJour(passage) };
 }
 
-// Si cet appareil a déjà dessiné aujourd'hui : { id du passant, dessin supprimé ou non }. Sinon null.
+// Si cet appareil a déjà dessiné aujourd'hui (et n'a pas supprimé son dessin) : { id du passant }. Sinon null.
 function passageDuJour(champs) {
-  const p = {};
-  for (let i = 0; i + 1 < (champs || []).length; i += 2) p[champs[i]] = champs[i + 1];
+  const p = enObjet(champs);
   if (p.jour !== jourParis() || !p.passant) return null;
-  return { id: Number(p.passant), supprime: p.supprime === "1" };
+  return { id: Number(p.passant) };
+}
+
+// Réponse de HGETALL ["a", "1", "b", "2"] -> { a: "1", b: "2" }
+function enObjet(champs) {
+  const o = {};
+  for (let i = 0; i + 1 < (champs || []).length; i += 2) o[champs[i]] = champs[i + 1];
+  return o;
 }
 
 // Le compliment attaché au dessin d'un passant (null si l'IA ne lui a encore rien dit)
