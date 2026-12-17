@@ -126,6 +126,7 @@ body.en-dessin #toile { cursor: crosshair; }
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.bouton-qr[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .bouton-qr { pointer-events: auto; cursor: pointer; padding-left: var(--e-1); }  /* la barre laisse passer les doigts, pas ce bouton */
 
 .zoom {

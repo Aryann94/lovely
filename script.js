@@ -138,6 +138,7 @@ const ECHELLE_MAX = 64;            // une case fait au plus 64 pixels à l'écra
 const ECHELLE_DOIGT = 26;          // au doigt, on commence zoomé : des cases assez grandes pour être touchées
 let dessinChoisi = null;           // le dessin touché ou survolé : { id (numéro du passant), x, y (case touchée) }
 let monId = null;                  // numéro du dernier passant sur ce téléphone (pour dire « L'IA t'a dit »)
+let toileSeule = false;           // « Toile seule » : la toile telle quelle, sans voile ni bulles
 let surbrillanceParDefaut = null;  // à la fin, son propre dessin reste en avant quand aucune bulle n'est ouverte
 
 const surOrdinateur = () => window.matchMedia("(min-width: 1000px)").matches;
@@ -280,7 +281,7 @@ function dessinerEcran() {
 
   // Dessin mis en avant : les autres dessins passent sous un voile couleur de la toile
   const enAvant = dessinChoisi ? dessinChoisi.id : surbrillanceParDefaut;
-  if (enAvant) {
+  if (enAvant && !toileSeule) {
     ctx.fillStyle = "rgba(247, 245, 250, 0.75)";
     for (let i = 0; i < etat.couleurs.length; i++) {
       if (etat.couleurs[i] < 0 || etat.auteurs[i] === enAvant) continue;
@@ -344,7 +345,7 @@ async function complimentDuDessin(id) {
 
 // Met un dessin en avant et ouvre sa bulle
 async function choisirDessin(d) {
-  if (!d) { fermerBulle(); return; }
+  if (!d || toileSeule) { fermerBulle(); return; }
   if (dessinChoisi && dessinChoisi.id === d.id) return;   // déjà ouvert
   // Le rectangle qui entoure tout le dessin : la bulle se pose au-dessus, sans le cacher
   d.xmin = d.ymin = TAILLE; d.xmax = d.ymax = -1;
@@ -741,6 +742,8 @@ function majPalette() {
 
 function rafraichir() {
   demanderDessin();
+  // Le bouton « Toile seule » n'a de sens que quand un dessin est mis en avant
+  el("toile-seule").hidden = !surbrillanceParDefaut;
 
   if (session) {
     el("budget").textContent = session.budget;
@@ -785,6 +788,7 @@ async function nouveauPassant() {
   if (!partage) id = etat.prochainId++;
   monId = id;
   surbrillanceParDefaut = null;
+  voirToileSeule(false);
 
   session = {
     id,
@@ -1306,6 +1310,15 @@ function fermerQR() {
 }
 
 el("montrer-qr").addEventListener("click", ouvrirQR);
+
+// « Toile seule » : on enlève le voile et les bulles, et le panneau se ferme pour laisser la place
+function voirToileSeule(oui) {
+  toileSeule = oui;
+  el("toile-seule").setAttribute("aria-pressed", String(oui));
+  if (oui) { fermerBulle(); ouvrirPanneau(false); }
+  demanderDessin();
+}
+el("toile-seule").addEventListener("click", () => voirToileSeule(!toileSeule));
 el("fermer-qr").addEventListener("click", fermerQR);
 el("fenetre-qr").addEventListener("click", (ev) => { if (ev.target === ev.currentTarget) fermerQR(); });   // clic à côté
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") fermerQR(); });
