@@ -709,8 +709,6 @@ function afficherVue(nom) {
   el("vue-" + nom).classList.add("active");
   document.body.dataset.vue = nom;
   if (nom !== "dessin") document.body.classList.remove("en-dessin");
-  // La fin est sur fond sombre : le ton change
-  experience.classList.toggle("sombre", nom === "fin");
   experience.scrollTop = 0;
 }
 
@@ -793,7 +791,7 @@ async function nouveauPassant() {
     jeton,                    // jeton de session de la toile partagée (null en mode local)
     compliments: [],          // ce que l'IA a dit à ce passant
     budget,
-    couleur: 2,               // rouge par défaut
+    couleur: 0,               // noir par défaut
     tour: [],                 // pixels posés depuis le dernier commentaire (on peut les annuler)
     trait: 0,                 // numéro du trait en cours : un glissé du doigt = un trait
     refaire: [],              // traits annulés, qu'on peut rétablir

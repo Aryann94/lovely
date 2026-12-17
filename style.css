@@ -130,7 +130,7 @@ body.en-dessin #toile { cursor: crosshair; }
 
 .zoom {
   position: absolute;
-  top: calc(max(var(--e-2), env(safe-area-inset-top)) + 40px + var(--e-1));
+  top: max(var(--e-2), env(safe-area-inset-top));   /* au niveau du logo */
   right: var(--e-2);
   display: flex;
   flex-direction: column;
@@ -181,6 +181,11 @@ body:not(.en-dessin) .coords { display: none; }
 
 /* Le pied de page n'apparaît que sur grand écran */
 .pied { display: none; }
+/* Le QR code ne sert que sur ordinateur (pour faire scanner la page à quelqu'un) */
+#montrer-qr { display: none; }
+/* Une phrase de contexte sous le logo */
+/* Sur téléphone, le panneau d'accueil donne déjà le contexte : la phrase ne s'affiche que sur ordinateur */
+.sous-titre { display: none; }
 
 /* ----- Le panneau de l'expérience : en bas de l'écran, au-dessus de la toile ----- */
 .experience {
@@ -215,7 +220,6 @@ body:not(.en-dessin) .coords { display: none; }
 .basculer:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .basculer .icone { transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
 .sur-ordinateur { display: none !important; }
-.experience.sombre .basculer { color: var(--gris-clair); }
 /* Panneau fermé : il descend, seule la poignée dépasse (et les petits outils pendant le dessin).
    --apercu est mesuré en JavaScript ; la flèche se retourne. */
 .panneau-ferme .experience { transform: translateY(calc(100% - var(--apercu, 48px) - env(safe-area-inset-bottom))); }
@@ -396,13 +400,9 @@ body:not(.en-dessin) .coords { display: none; }
 }
 @keyframes clignote { 50% { opacity: 0; } }
 
-/* ----- Fin : plus sèche, sur fond sombre ----- */
-.experience.sombre { background: var(--encre); color: var(--clair); }
-.experience.sombre .btn { background: var(--clair); color: var(--encre); border-color: var(--clair); }
-.experience.sombre .lien { color: var(--gris-clair); }
-.experience.sombre .lien:focus-visible { outline-color: var(--violet-clair); }
+/* ----- Fin : le même panneau, juste la phrase ----- */
 
-#vue-fin { align-items: center; text-align: center; gap: var(--e-1); }
+#vue-fin { gap: var(--e-1); }
 .fin-phrase { font-size: var(--t-24); line-height: var(--l-24); }
 
 /* ----- Déjà dessiné aujourd'hui ----- */
@@ -424,9 +424,13 @@ body:not(.en-dessin) .coords { display: none; }
      mais le texte reste lisible quand on zoome et que la toile passe dessous */
   .barre-haut .titre, .pied { background: rgba(22, 22, 22, .92); }
   .barre-haut .titre { padding: var(--e-2) var(--e-3) var(--e-2) var(--e-2); border-radius: var(--r-2); color: var(--clair); font-size: var(--t-48); }
+  /* Le logo à 24 px du bord, comme le bouton QR code et le zoom (le fond du cartouche déborde) */
+  .barre-haut .titre { margin: calc(-1 * var(--e-2)) 0 0 calc(-1 * var(--e-2)); }
+  .sous-titre { display: block; margin-top: var(--e-2); font-size: var(--t-16); line-height: var(--l-16); color: var(--gris-clair); }
   .coords { margin-top: 0; }
+  #montrer-qr { display: inline-flex; }
 
-  .zoom { top: auto; bottom: var(--e-8); right: var(--e-4); flex-direction: row; }
+  .zoom { top: auto; bottom: var(--e-3); right: var(--e-3); flex-direction: row; }
   /* Sur grand écran, rien ne cache la toile : le zoom reste toujours disponible */
   body:not(.en-dessin) .zoom { display: flex; }
   body:not(.en-dessin) .coords { display: inline-flex; }
@@ -436,7 +440,7 @@ body:not(.en-dessin) .coords { display: none; }
     gap: var(--e-3);
     align-items: center;
     position: absolute;
-    left: var(--e-3);
+    left: var(--e-1);
     bottom: var(--e-2);
     padding: 0 var(--e-2);
     border-radius: var(--r-1);
@@ -474,8 +478,6 @@ body:not(.en-dessin) .coords { display: none; }
   #vue-accueil h2 { font-size: var(--t-48); line-height: var(--l-48); }
   .bulle { font-size: var(--t-24); line-height: var(--l-24); }
   .merci, .deja-phrase, .fin-phrase { font-size: var(--t-32); line-height: var(--l-32); }
-  /* La fin est centrée dans la hauteur : rien d'autre à faire que partir */
-  #vue-fin.active { min-height: 100%; justify-content: center; }
 }
 
 /* Ordinateur plus étroit : on resserre les colonnes */
