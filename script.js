@@ -451,7 +451,7 @@ function composerCompliment(a) {
     `Oh, ${ce(a.couleur)} ${a.zone}, on le voit tout de suite !`,
     `${majuscule(ce(a.couleur))} ${a.zone}, j'adore.`,
     `Ton petit dessin ${a.couleur} ${a.zone}, c'est exactement là qu'il fallait le mettre.`,
-    `Tiens, ${du(a.couleur)} ${a.zone} ! Ça change tout.`,
+    `Tiens, ${du(a.couleur)} ${a.zone} ! Ça réveille tout le coin.`,
   ]);
   const suite = a.nbCouleurs >= 3 ? "Et toutes ces couleurs ensemble, c'est super joyeux."
     : a.nb <= 5 ? "Pas besoin de plus de pixels, tu as tout compris."
@@ -669,6 +669,19 @@ function montrerOutils(oui) {
   el("outils").hidden = !oui;
   el("zone-ia").hidden = oui;
   document.body.classList.toggle("en-dessin", oui);
+  majApercu();
+}
+
+// Sur téléphone, le panneau fermé laisse dépasser sa poignée, et pendant le dessin les petits outils.
+// On mesure cette hauteur pour que le panneau descende juste ce qu'il faut.
+function majApercu() {
+  const mini = el("mini");
+  const bas = mini.offsetHeight ? mini.offsetTop + mini.offsetHeight : el("basculer-panneau").offsetTop + el("basculer-panneau").offsetHeight;
+  experience.style.setProperty("--apercu", (bas + 8) + "px");
+  if (document.body.classList.contains("panneau-ferme")) {
+    surRedimensionnement();
+    setTimeout(surRedimensionnement, 320);
+  }
 }
 
 // Le panneau peut se fermer pour ne regarder que la toile.
@@ -677,6 +690,7 @@ function ouvrirPanneau(ouvrir) {
   const ferme = !ouvrir;
   if (document.body.classList.contains("panneau-ferme") === ferme) return;
   document.body.classList.toggle("panneau-ferme", ferme);
+  majApercu();
   const bouton = el("basculer-panneau");
   bouton.setAttribute("aria-expanded", String(ouvrir));
   bouton.setAttribute("aria-label", ouvrir ? "Fermer le panneau" : "Ouvrir le panneau");
@@ -701,9 +715,11 @@ function afficherVue(nom) {
 }
 
 // Palette de couleurs
+// Deux palettes : celle du panneau, et la petite quand le panneau est fermé
+const palettes = () => [el("palette"), el("palette-mini")];
+
 function construirePalette() {
-  const palette = el("palette");
-  COULEURS.forEach((c, index) => {
+  palettes().forEach((palette) => COULEURS.forEach((c, index) => {
     const b = document.createElement("button");
     b.type = "button";
     b.style.background = c.hex;
@@ -716,13 +732,13 @@ function construirePalette() {
       demanderDessin();
     });
     palette.appendChild(b);
-  });
+  }));
 }
 
 function majPalette() {
-  [...el("palette").children].forEach((b, index) => {
+  palettes().forEach((palette) => [...palette.children].forEach((b, index) => {
     b.setAttribute("aria-checked", session && session.couleur === index ? "true" : "false");
-  });
+  }));
 }
 
 function rafraichir() {
@@ -731,12 +747,12 @@ function rafraichir() {
   if (session) {
     el("budget").textContent = session.budget;
     el("unite-budget").textContent = session.budget > 1 ? "pixels" : "pixel";
-    el("numero-passant").textContent = "Passant n°" + session.id;
-    el("montrer").disabled = !session.peutDessiner || session.tour.length === 0;
-    el("annuler").disabled = !session.peutDessiner || session.tour.length === 0;
-    el("refaire").disabled = !session.peutDessiner || session.refaire.length === 0;
+    el("mini-budget").textContent = session.budget;
+    el("montrer").disabled = el("mini-montrer").disabled = !session.peutDessiner || session.tour.length === 0;
+    el("annuler").disabled = el("mini-annuler").disabled = !session.peutDessiner || session.tour.length === 0;
+    el("refaire").disabled = el("mini-refaire").disabled = !session.peutDessiner || session.refaire.length === 0;
     el("aide").textContent = !session.peutDessiner ? ""
-      : session.budget === 0 ? "Tu as posé tous tes pixels. Annule un trait pour changer, ou montre ton dessin à l'IA."
+      : session.budget === 0 ? "Tu n'as plus de pixels. Annule un trait pour changer, ou montre ton dessin à l'IA."
       : ecranTactile ? "Touche ou glisse un doigt pour colorier. Deux doigts pour te déplacer et zoomer."
       : "Clique ou glisse pour colorier. Molette pour zoomer, clic droit pour te déplacer.";
   }
@@ -1030,6 +1046,8 @@ function refaire() {
 
 el("annuler").addEventListener("click", annuler);
 el("refaire").addEventListener("click", refaire);
+el("mini-annuler").addEventListener("click", annuler);
+el("mini-refaire").addEventListener("click", refaire);
 // Au clavier : Ctrl+Z pour annuler, Ctrl+Maj+Z ou Ctrl+Y pour rétablir
 document.addEventListener("keydown", (ev) => {
   if (!(ev.ctrlKey || ev.metaKey) || document.body.dataset.vue !== "dessin") return;
@@ -1128,6 +1146,7 @@ async function montrerALIA() {
 }
 
 el("montrer").addEventListener("click", montrerALIA);
+el("mini-montrer").addEventListener("click", montrerALIA);
 
 el("oui").addEventListener("click", async () => {
   session.budget += OFFRES[session.offre];
@@ -1341,6 +1360,7 @@ function surRedimensionnement() {
   else { borner(); demanderDessin(); }
 }
 window.addEventListener("resize", surRedimensionnement);
+window.addEventListener("resize", majApercu);   // la taille des petits outils change avec la largeur
 if (window.ResizeObserver) new ResizeObserver(surRedimensionnement).observe(experience);
 
 /* ========== 8. Démarrage ========== */

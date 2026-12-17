@@ -109,7 +109,6 @@ body.en-dessin #toile { cursor: crosshair; }
 }
 /* Le titre ne grossit pas tout seul : la taille du logo vient de .titre */
 .barre-haut .logo-titre { font-size: inherit; }
-.sous-titre { display: none; font-size: var(--t-16); line-height: var(--l-16); }
 
 .barre-droite { display: flex; gap: var(--e-1); align-items: flex-start; }
 .pastille {
@@ -217,9 +216,40 @@ body:not(.en-dessin) .coords { display: none; }
 .basculer .icone { transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
 .sur-ordinateur { display: none !important; }
 .experience.sombre .basculer { color: var(--gris-clair); }
-/* Panneau fermé : il descend, seule la poignée dépasse (48 px), la flèche se retourne */
-.panneau-ferme .experience { transform: translateY(calc(100% - 48px - env(safe-area-inset-bottom))); }
+/* Panneau fermé : il descend, seule la poignée dépasse (et les petits outils pendant le dessin).
+   --apercu est mesuré en JavaScript ; la flèche se retourne. */
+.panneau-ferme .experience { transform: translateY(calc(100% - var(--apercu, 48px) - env(safe-area-inset-bottom))); }
 .panneau-ferme .basculer .icone { transform: rotate(180deg); }
+
+/* ----- Les petits outils, quand le panneau est fermé pendant le dessin ----- */
+.mini { display: none; }
+.panneau-ferme.en-dessin .mini { display: flex; flex-direction: column; gap: var(--e-1); margin-bottom: var(--e-1); }
+.mini-actions { display: flex; align-items: center; gap: var(--e-1); }
+.mini-btn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  padding: 0;
+  border: 2px solid var(--encre);
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--encre);
+  cursor: pointer;
+}
+.mini-btn.principal { margin-left: auto; background: var(--accent); border-color: var(--accent); color: #fff; }
+.mini-btn:disabled { opacity: 0.32; cursor: default; }
+.mini-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mini-budget {
+  font-family: var(--police-pixel);
+  font-weight: 500;
+  text-shadow: 0.038em 0 0 currentColor;   /* gras en pixels */
+  font-size: var(--t-24);
+  line-height: var(--l-24);
+  font-variant-numeric: tabular-nums;
+  padding: 0 var(--e-1);
+}
 
 .vue { display: none; }
 /* Entre deux groupes d'une vue : 24 px */
@@ -394,7 +424,6 @@ body:not(.en-dessin) .coords { display: none; }
      mais le texte reste lisible quand on zoome et que la toile passe dessous */
   .barre-haut .titre, .pied { background: rgba(22, 22, 22, .92); }
   .barre-haut .titre { padding: var(--e-2) var(--e-3) var(--e-2) var(--e-2); border-radius: var(--r-2); color: var(--clair); font-size: var(--t-48); }
-  .sous-titre { display: block; margin-top: var(--e-2); color: var(--gris-clair); }
   .coords { margin-top: 0; }
 
   .zoom { top: auto; bottom: var(--e-8); right: var(--e-4); flex-direction: row; }
@@ -435,6 +464,13 @@ body:not(.en-dessin) .coords { display: none; }
   .panneau-ferme .experience { transform: none; padding: var(--e-3) var(--e-2); }
   .panneau-ferme .experience .vue.active { display: none; }
   .panneau-ferme .basculer { margin: 0 auto; }
+  /* Les petits outils en colonne : les couleurs, puis annuler, rétablir, le compteur et valider */
+  .panneau-ferme.en-dessin .mini { margin: var(--e-2) 0 0; align-items: center; gap: var(--e-2); }
+  .palette-mini { grid-template-columns: 40px; }
+  .mini-actions { flex-direction: column; }
+  .mini-btn { width: 40px; height: 40px; }
+  .mini-btn.principal { margin: 0; }
+  .mini-budget { padding: 0; }
   #vue-accueil h2 { font-size: var(--t-48); line-height: var(--l-48); }
   .bulle { font-size: var(--t-24); line-height: var(--l-24); }
   .merci, .deja-phrase, .fin-phrase { font-size: var(--t-32); line-height: var(--l-32); }

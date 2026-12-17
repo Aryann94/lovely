@@ -26,6 +26,7 @@
   <symbol id="ic-annuler" viewBox="0 0 24 24" fill="currentColor"><path d="M18 20h-6v-2h6v2Zm2-2h-2v-8h2v8Zm-10-4H8v-2H6v-2H4V8h2V6h2V4h2v4h8v2h-8v4Z"/></symbol>
   <symbol id="ic-refaire" viewBox="0 0 24 24" fill="currentColor"><path d="M20 8H6v2h14zM4 10h2v8H4zm2 8h6v2H6z"/><path d="M18 6h-2v6h2zm-2-2h-2v8h2zm0 8h-2v2h2z"/></symbol>
   <symbol id="ic-chevron-bas" viewBox="0 0 24 24" fill="currentColor"><path d="M13 16h-2v-2h2v2Zm-2-2H9v-2h2v2Zm4 0h-2v-2h2v2Zm-6-2H7v-2h2v2Zm8 0h-2v-2h2v2ZM7 10H5V8h2v2Zm12 0h-2V8h2v2Z"/></symbol>
+  <symbol id="ic-valider" viewBox="0 0 24 24" fill="currentColor"><path d="M10 18H8v-2h2v2Zm-2-2H6v-2h2v2Zm4-2v2h-2v-2h2Zm-6 0H4v-2h2v2Zm8 0h-2v-2h2v2Zm2-2h-2v-2h2v2Zm2-2h-2V8h2v2Zm2-2h-2V6h2v2Z"/></symbol>
   <symbol id="ic-panneau" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4v16h2V4zM2 11v2h16v-2zm12 2v2h2v-2zm-2 2v2h2v-2zm-2 2v2h2v-2zm4-8v2h2V9zm-2-2v2h2V7zm-2-2v2h2V5z"/></symbol>
 </svg>
 <main class="scene">
@@ -43,7 +44,6 @@
     <header class="barre-haut" id="barre-haut">
       <div class="titre">
         <h1 class="logo-titre"><svg class="logo" role="img" aria-label="Lovely"><use href="#logo-lovely"/></svg></h1>
-        <p class="sous-titre">Dessine quelque chose sur la toile commune, et l'IA te dira ce qu'elle en pense.</p>
       </div>
       <div class="barre-droite">
         <span class="pastille coords" id="coords" hidden></span>
@@ -58,7 +58,6 @@
     </div>
 
     <footer class="pied">
-      <span>Atelier Paris 8, prototype</span>
       <button id="reinitialiser" class="lien" type="button">Réinitialiser la toile</button>
     </footer>
   </section>
@@ -72,13 +71,24 @@
       <svg class="icone sur-ordinateur" aria-hidden="true" focusable="false"><use href="#ic-panneau"/></svg>
     </button>
 
+    <!-- Panneau fermé pendant le dessin : les outils restent là, en petit -->
+    <div class="mini" id="mini">
+      <div class="palette palette-mini" id="palette-mini" role="radiogroup" aria-label="Couleurs"></div>
+      <div class="mini-actions">
+        <button id="mini-annuler" class="mini-btn" type="button" aria-label="Annuler le dernier trait" title="Annuler (Ctrl+Z)" disabled><svg class="icone" aria-hidden="true" focusable="false"><use href="#ic-annuler"/></svg></button>
+        <button id="mini-refaire" class="mini-btn" type="button" aria-label="Rétablir le trait annulé" title="Rétablir (Ctrl+Maj+Z)" disabled><svg class="icone" aria-hidden="true" focusable="false"><use href="#ic-refaire"/></svg></button>
+        <strong class="mini-budget" id="mini-budget" title="Pixels qui te restent">20</strong>
+        <button id="mini-montrer" class="mini-btn principal" type="button" aria-label="Montrer à l'IA" title="Montrer à l'IA" disabled><svg class="icone" aria-hidden="true" focusable="false"><use href="#ic-valider"/></svg></button>
+      </div>
+    </div>
+
     <!-- 1. Accueil, juste après avoir scanné le QR code -->
     <div class="vue active" id="vue-accueil">
       <div class="groupe">
         <h2>Tu as 20 pixels.</h2>
-        <p>Dessine ce que tu veux sur la toile commune de l'abribus. Une IA regardera ton dessin.</p>
+        <p>Dessine ce que tu veux sur la toile de l'abribus, puis montre-le à l'IA.</p>
         <p class="note" id="retire" hidden>Ton dessin a été retiré de la toile. Tu peux en faire un autre.</p>
-        <p class="note" id="ferme" hidden>La toile est fermée pour le moment. Tu peux la regarder, mais pas dessiner.</p>
+        <p class="note" id="ferme" hidden>La toile est fermée pour l'instant. Tu peux la regarder, pas dessiner.</p>
       </div>
       <button id="commencer" class="btn" type="button">Commencer</button>
     </div>
@@ -87,7 +97,6 @@
     <div class="vue" id="vue-dessin">
       <div class="outils" id="outils">
         <div class="compteur">
-          <span id="numero-passant"></span>
           <span class="reste"><strong id="budget">20</strong> <span id="unite-budget">pixels</span></span>
         </div>
         <div class="groupe">

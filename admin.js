@@ -223,7 +223,7 @@ el("telecharger").addEventListener("click", () => {
   c.width = c.height = 1024;
   dessinerApercu(c, false);
   const lien = document.createElement("a");
-  lien.download = "tout-est-beau-" + new Date().toISOString().slice(0, 10) + ".png";
+  lien.download = "lovely-" + new Date().toISOString().slice(0, 10) + ".png";
   lien.href = c.toDataURL("image/png");
   lien.click();
 });
