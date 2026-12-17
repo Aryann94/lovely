@@ -13,10 +13,11 @@
   POST /api/admin { action: "effacer-passant", id: 12 }            -> efface les pixels du passant n°12
   POST /api/admin { action: "supprimer-compliment", entree: "12|…" }
   POST /api/admin { action: "fermer", ferme: true|false }
+  POST /api/admin { action: "oublier-appareils" }                 -> tous les appareils peuvent redessiner (la toile ne change pas)
 */
 
 const crypto = require("crypto");
-const { CLE, P, connecterRedis, toutesLesCles, empreinteIP, lireCorps, lireEntree, semer } = require("./_commun");
+const { CLE, P, connecterRedis, toutesLesCles, empreinteIP, lireCorps, lireEntree, semer, jourParis } = require("./_commun");
 
 const ESSAIS_MAX = 10;   // mauvais mots de passe permis par connexion, par quart d'heure
 
@@ -70,10 +71,13 @@ module.exports = async function handler(req, res) {
       case "etat": return res.status(200).json(await lireEtat(redis));
 
       case "effacer-toile": {
-        // On efface aussi les sessions en cours : les numéros de passant repartent de 1
+        // On efface aussi les sessions en cours : les numéros de passant repartent de 1.
+        // Les appareils enregistrés pointent vers ces anciens numéros : on les oublie aussi,
+        // et tout le monde peut redessiner sur la nouvelle toile.
         const sessions = await toutesLesCles(redis, P + "session:*");
         const avants = await toutesLesCles(redis, P + "avant:*");
-        await redis([["DEL", CLE.toile, CLE.compteur, CLE.compliments, CLE.complimentes, CLE.dernier, CLE.premiers, CLE.nombre, CLE.semee, ...sessions, ...avants]]);
+        await redis([["DEL", CLE.toile, CLE.compteur, CLE.compliments, CLE.complimentes, CLE.dernier, CLE.premiers, CLE.nombre, CLE.semee, CLE.supprimes, ...sessions, ...avants]]);
+        await oublierAppareils(redis);
         if (corps.exemples) await semer(redis, true);
         else await redis([["SET", CLE.semee, "1"]]);   // « déjà semée » : la toile reste vide
         return res.status(200).json(await lireEtat(redis));
@@ -99,6 +103,10 @@ module.exports = async function handler(req, res) {
         return res.status(200).json({ ferme: Boolean(corps.ferme) });
       }
 
+      case "oublier-appareils": {
+        return res.status(200).json({ oublies: await oublierAppareils(redis) });
+      }
+
       default: return res.status(400).json({ erreur: "Action inconnue" });
     }
   } catch (err) {
@@ -116,12 +124,23 @@ function memeMotDePasse(recu, attendu) {
   return crypto.timingSafeEqual(a, b);
 }
 
+// Efface les appareils enregistrés : chacun peut redessiner. Renvoie leur nombre.
+async function oublierAppareils(redis) {
+  const cles = await toutesLesCles(redis, P + "appareil:*");
+  for (let i = 0; i < cles.length; i += 500) await redis([["DEL", ...cles.slice(i, i + 500)]]);
+  return cles.length;
+}
+
 async function lireEtat(redis) {
   const [compteur, nbCases, liste, ferme] = await redis([
     ["GET", CLE.compteur], ["HLEN", CLE.toile], ["LRANGE", CLE.compliments, "0", "99"], ["EXISTS", CLE.ferme],
   ]);
+  // Les appareils qui ont déjà dessiné aujourd'hui
+  const appareils = await toutesLesCles(redis, P + "appareil:*");
+  const jours = appareils.length ? await redis(appareils.map((c) => ["HGET", c, "jour"])) : [];
   return {
     passants: Number(compteur) || 0,
+    appareilsDuJour: jours.filter((j) => j === jourParis()).length,
     cases: nbCases,
     ferme: ferme === 1,
     // L'entrée brute sert à supprimer exactement ce compliment

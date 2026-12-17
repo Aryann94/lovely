@@ -92,7 +92,8 @@ function afficher() {
   const pourcent = Math.round((etat.cases / (TAILLE * TAILLE)) * 100);
   el("chiffres").innerHTML =
     `<strong>${etat.passants}</strong> passants, <strong>${etat.cases}</strong> cases colorées sur ${TAILLE * TAILLE} (${pourcent} %), ` +
-    `<strong>${etat.compliments.length}</strong> compliments. ` +
+    `<strong>${etat.compliments.length}</strong> compliments, ` +
+    `<strong>${etat.appareilsDuJour || 0}</strong> ${etat.appareilsDuJour > 1 ? "appareils ont" : "appareil a"} dessiné aujourd'hui. ` +
     (etat.ferme ? "<strong>La toile est fermée</strong> aux nouveaux passants." : "La toile est ouverte.");
 
   el("fermer").textContent = etat.ferme ? "Rouvrir la toile" : "Fermer la toile aux nouveaux passants";
@@ -197,6 +198,14 @@ el("exemples").addEventListener("click", async (ev) => {
     await admin("effacer-toile", { exemples: true });
     choisi = 0;
     dire("Toile remise à zéro avec les dessins d'exemple.");
+  });
+});
+
+el("oublier-appareils").addEventListener("click", async (ev) => {
+  if (!confirm("Effacer les appareils enregistrés ? Tous les appareils pourront redessiner. La toile ne change pas.")) return;
+  await agir(ev.currentTarget, async () => {
+    const { oublies } = await admin("oublier-appareils");
+    dire(`${oublies} ${oublies > 1 ? "appareils effacés" : "appareil effacé"} : tout le monde peut redessiner.`);
   });
 });
 
